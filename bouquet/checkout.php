@@ -82,7 +82,7 @@ include __DIR__ . '/includes/header.php';
                         <div class="field field-full">
                             <label for="email">Email <span aria-hidden="true">*</span></label>
                             <input id="email" type="email" name="email" required maxlength="190" autocomplete="email" value="<?= e($prefill['email']) ?>">
-                            <small>Untuk menerima nomor pesanan dan tautan pelacakan.</small>
+                            <small>Untuk menerima nomor pesanan.</small>
                         </div>
                     </div>
                     <div class="checkout-step-actions">
@@ -97,6 +97,15 @@ include __DIR__ . '/includes/header.php';
                         <h2 id="deliveryTitle">Penerima & pengantaran</h2>
                     </div>
                     <div class="form-grid">
+                        <p class="field-full recipient-note">Data di bawah terisi dari akunmu. Ubah bila pesanan ini dikirim ke orang atau alamat lain. Pesanan berikutnya tetap memakai data akunmu.</p>
+                        <div class="field">
+                            <label for="penerima_nama">Nama penerima <span aria-hidden="true">*</span></label>
+                            <input id="penerima_nama" type="text" name="penerima_nama" required maxlength="120" autocomplete="off" value="<?= e($prefill['nama']) ?>">
+                        </div>
+                        <div class="field">
+                            <label for="penerima_telepon">No HP penerima <span aria-hidden="true">*</span></label>
+                            <input id="penerima_telepon" type="tel" name="penerima_telepon" required maxlength="30" inputmode="tel" autocomplete="off" placeholder="08xxxxxxxxxx" value="<?= e($prefill['telepon']) ?>">
+                        </div>
                         <div class="field field-full">
                             <label for="alamat">Alamat lengkap pengiriman <span aria-hidden="true">*</span></label>
                             <textarea id="alamat" name="alamat" rows="4" required maxlength="1000" autocomplete="street-address" placeholder="Nama jalan, nomor rumah, kelurahan, kecamatan, kota, kode pos"><?= e($prefill['alamat']) ?></textarea>
@@ -134,15 +143,8 @@ include __DIR__ . '/includes/header.php';
                         <label class="payment-option">
                             <input type="radio" name="metode_bayar" value="transfer" checked>
                             <span class="payment-option-body">
-                                <strong>Transfer bank manual</strong>
-                                <span>Pesanan berstatus menunggu pembayaran sampai admin memverifikasi transfer.</span>
-                                <?php if (trim(setting($pdo, 'bank_account_number')) !== ''): ?>
-                                    <span class="payment-bank">
-                                        <?= e(setting($pdo, 'bank_name')) ?> ·
-                                        <?= e(setting($pdo, 'bank_account_number')) ?> ·
-                                        <?= e(setting($pdo, 'bank_account_name')) ?>
-                                    </span>
-                                <?php endif; ?>
+                                <strong>QRIS</strong>
+                                <span>Pembayaran hanya melalui QRIS. Setelah admin mengonfirmasi harga akhir (termasuk ongkir), QRIS dan total yang harus dibayar dikirim lewat WhatsApp.</span>
                             </span>
                         </label>
                         <?php if ($cod_enabled): ?>
@@ -155,7 +157,7 @@ include __DIR__ . '/includes/header.php';
                         </label>
                         <?php endif; ?>
                     </div>
-                    <p class="summary-note"><?= e(setting($pdo, 'payment_note', 'Pembayaran diverifikasi manual oleh admin.')) ?></p>
+                    <p class="summary-note"><?= e(setting($pdo, 'payment_note', 'Pembayaran hanya melalui QRIS dan diverifikasi manual oleh admin.')) ?></p>
                     <div class="checkout-step-actions">
                         <button class="btn btn-ghost" type="button" data-checkout-back>Kembali</button>
                         <span class="muted">Langkah 3 dari 3</span>

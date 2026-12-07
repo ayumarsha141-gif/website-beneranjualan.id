@@ -42,6 +42,14 @@ $nama = clean_text($_POST['nama'] ?? '', 120);
 $email = mb_strtolower(clean_text($_POST['email'] ?? '', 190));
 $telepon = clean_text($_POST['telepon'] ?? '', 30);
 $alamat = clean_text($_POST['alamat'] ?? '', 1000);
+$penerimaNama = clean_text($_POST['penerima_nama'] ?? '', 120);
+$penerimaTelepon = clean_text($_POST['penerima_telepon'] ?? '', 30);
+if ($penerimaNama === '') {
+    $penerimaNama = $nama;
+}
+if ($penerimaTelepon === '') {
+    $penerimaTelepon = $telepon;
+}
 $catatan = clean_text($_POST['catatan'] ?? '', 1000);
 $deliveryDate = clean_text($_POST['delivery_date'] ?? '', 10);
 $deliveryTime = clean_text($_POST['delivery_time'] ?? '', 40);
@@ -57,6 +65,9 @@ if (!valid_email($email)) {
 if (!valid_phone($telepon)) {
     $errors[] = 'Nomor telepon tidak valid (9–15 digit).';
 }
+if (!valid_phone($penerimaTelepon)) {
+    $errors[] = 'No HP penerima tidak valid (9–15 digit).';
+}
 if (mb_strlen($alamat) < 10) {
     $errors[] = 'Alamat pengiriman terlalu singkat. Mohon isi alamat lengkap.';
 }
@@ -67,7 +78,7 @@ if ($deliveryDate !== '') {
         $errors[] = 'Tanggal pengiriman tidak valid.';
     }
 }
-$allowedMethods = ['transfer'];
+$allowedMethods = ['transfer']; // 'transfer' = QRIS
 if (setting($pdo, 'cod_enabled', '0') === '1') {
     $allowedMethods[] = 'cod';
 }
@@ -82,6 +93,8 @@ if ($errors) {
     flash(implode(' ', $errors), 'error');
     redirect('checkout.php');
 }
+
+ensure_order_columns($pdo); // DDL harus di luar transaksi
 
 $userId = isLoggedIn() ? (int) $_SESSION['user_id'] : null;
 
@@ -112,10 +125,10 @@ try {
         if ((int) $p['is_active'] !== 1 || (int) $p['is_demo'] === 1) {
             throw new DomainException($p['nama'] . ' sudah tidak dijual. Hapus dari keranjang.');
         }
-        if (product_requires_whatsapp($p)) {
-            throw new DomainException($p['nama'] . ' memerlukan konfirmasi harga/ketersediaan via WhatsApp dan tidak dapat menggunakan checkout harga tetap.');
+        if (!product_cart_allowed($p)) {
+            throw new DomainException($p['nama'] . ' memerlukan konfirmasi harga via WhatsApp dan tidak dapat di-checkout.');
         }
-        if ((int) $p['stok'] < $qty) {
+        if (!product_made_to_order($p) && (int) $p['stok'] < $qty) {
             throw new DomainException('Stok ' . $p['nama'] . ' tidak mencukupi (tersisa ' . (int) $p['stok'] . '). Perbarui keranjang.');
         }
         $price = (float) $p['harga'];
@@ -135,8 +148,8 @@ try {
         'INSERT INTO pesanan
             (order_number, order_token, checkout_token, user_id, nama, email, telepon, alamat,
              delivery_date, delivery_time, subtotal, shipping_cost, discount, total,
-             metode_bayar, catatan, status, payment_status, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(), NOW())'
+             metode_bayar, catatan, status, payment_status, penerima_nama, penerima_telepon, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(), NOW())'
     );
     $insert->execute([
         $orderNumber,
@@ -157,6 +170,8 @@ try {
         $catatan,
         'baru',
         'menunggu_pembayaran',
+        $penerimaNama,
+        $penerimaTelepon,
     ]);
     $orderId = (int) $pdo->lastInsertId();
 
@@ -182,6 +197,9 @@ try {
             $line['subtotal'],
         ]);
 
+        if (product_made_to_order($p)) {
+            continue; // dibuat sesuai pesanan: tidak mengurangi stok internal
+        }
         $stockStmt->execute([$line['qty'], (int) $p['id'], $line['qty']]);
         if ($stockStmt->rowCount() !== 1) {
             throw new DomainException('Stok ' . $p['nama'] . ' berubah saat checkout. Silakan coba lagi.');

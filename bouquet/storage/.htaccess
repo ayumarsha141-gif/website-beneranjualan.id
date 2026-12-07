@@ -1,0 +1,2 @@
+# Application logs must never be downloaded.
+Require all denied

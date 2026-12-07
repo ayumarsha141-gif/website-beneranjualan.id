@@ -53,24 +53,12 @@ body.admin-body :focus-visible { outline: 3px solid #6F9277; outline-offset: 3px
     width: 258px;
     flex-direction: column;
     padding: 22px 16px 18px;
+    overflow-x: hidden;
     overflow-y: auto;
     background: #285742;
     color: #fffaf8;
     box-shadow: 8px 0 26px rgba(33, 56, 46, .1);
     transition: transform .28s ease;
-}
-.admin-sidebar::before {
-    position: absolute;
-    top: 90px;
-    right: -46px;
-    width: 140px;
-    height: 190px;
-    border: 1px solid rgba(231, 239, 229, .12);
-    border-radius: 70% 0 70% 0;
-    content: '';
-    pointer-events: none;
-    transform: rotate(24deg);
-     animation: none;
 }
 .admin-brand {
     position: relative;
@@ -211,8 +199,8 @@ body.admin-body :focus-visible { outline: 3px solid #6F9277; outline-offset: 3px
 .admin-check-inline input[type=checkbox], .admin-check-inline input[type=radio] { width: 18px; height: 18px; min-height: 18px; flex: none; margin: 0; accent-color: var(--admin-forest); }
 .admin-form-stack { display: grid; gap: 15px; }
 .admin-form-stack > label, .admin-form-grid > label, .admin-span-2 { min-width: 0; display: grid; gap: 7px; color: var(--admin-ink); font-size: 12px; font-weight: 700; }
-.admin-form-stack input:not([type=checkbox]), .admin-form-stack select, .admin-form-stack textarea,
-.admin-form-grid input:not([type=checkbox]):not([type=file]), .admin-form-grid select, .admin-form-grid textarea,
+.admin-form-stack input:not([type=checkbox]):not([type=radio]):not([type=range]), .admin-form-stack select, .admin-form-stack textarea,
+.admin-form-grid input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]), .admin-form-grid select, .admin-form-grid textarea,
 .admin-file-input input[type=file] {
     width: 100%;
     min-height: 43px;
@@ -297,7 +285,7 @@ body.admin-body :focus-visible { outline: 3px solid #6F9277; outline-offset: 3px
 .admin-body .btn-sm { min-height: 34px; padding: 6px 10px; font-size: 11px; }
 .admin-body .btn-lg { min-height: 47px; padding: 12px 19px; }
 .admin-body .btn-block { width: 100%; }
-.admin-body .icon-btn { width: 42px; height: 42px; display: grid; place-items: center; border: 1px solid var(--admin-line); border-radius: 50%; background: var(--admin-surface); color: var(--admin-forest); cursor: pointer; }
+.admin-body .icon-btn { width: 42px; height: 42px; display: grid; place-items: center; padding: 0; line-height: 0; flex: none; border: 1px solid var(--admin-line); border-radius: 50%; background: var(--admin-surface); color: var(--admin-forest); cursor: pointer; }
 .admin-body .badge { display: inline-flex; align-items: center; padding: 5px 9px; border-radius: 20px; background: #f0e9e8; color: #5d5257; font-size: 10px; font-weight: 700; white-space: nowrap; }
 .admin-body .badge-demo { background: var(--admin-rose-pale); color: var(--admin-rose-deep); }
 .admin-body .badge-baru, .admin-body .badge-diproses, .admin-body .badge-siap_dikirim, .admin-body .badge-dikirim { background: #E7EFE5; color: #315846; }
@@ -428,3 +416,165 @@ body.admin-body :focus-visible { outline: 3px solid #6F9277; outline-offset: 3px
     text-align: center;
     letter-spacing: 1px;
 }
+
+/* ==========================================================================
+   V4 - Perbaikan layout admin (laptop split & HP), pratinjau crop, form baru
+   ========================================================================== */
+
+/* Konten tidak boleh melebihi layar; semua grid boleh menyusut. */
+.admin-main, .admin-content, .admin-card, .admin-product-main, .admin-order-main, .admin-settings-main { min-width: 0; }
+.admin-content { width: 100%; max-width: 1480px; }
+.admin-page-head { flex-wrap: wrap; }
+.admin-page-head > div { min-width: 0; }
+.admin-card-head { flex-wrap: wrap; }
+.admin-table-wrap { margin-inline: auto; }
+.admin-card > .admin-table-wrap { margin: 0 20px 18px; width: calc(100% - 40px); }
+.admin-form-grid input:not([type=checkbox]):not([type=radio]):not([type=file]), .admin-form-grid select, .admin-form-grid textarea { width: 100%; max-width: 100%; }
+.admin-form-grid input[type=file], .admin-form-stack input[type=file] { width: 100%; max-width: 100%; }
+.admin-form-grid small, .admin-form-stack small, .admin-fieldset small, .admin-form-grid label, .admin-form-stack label { overflow-wrap: anywhere; }
+img { max-width: 100%; }
+
+/* Sidebar menjadi laci lebih awal agar area kerja tidak sempit di laptop split-screen. */
+@media (max-width: 1100px) {
+    .admin-sidebar { width: min(300px, 86vw); transform: translateX(-105%); }
+    .admin-body.admin-menu-open .admin-sidebar { transform: translateX(0); }
+    .admin-sidebar-close, .admin-menu-btn { display: grid !important; }
+    .admin-overlay { position: fixed; z-index: 70; inset: 0; display: block; visibility: hidden; background: rgba(49,35,41,.42); opacity: 0; transition: opacity .22s, visibility .22s; }
+    .admin-body.admin-menu-open .admin-overlay { visibility: visible; opacity: 1; }
+    .admin-main { margin-left: 0; }
+    .admin-topbar { padding: 0 18px; }
+    .admin-content { padding: 22px 18px 38px; }
+    .admin-product-layout, .admin-order-layout, .admin-settings-layout { grid-template-columns: 1fr; }
+    .admin-product-side { position: static; order: -1; display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 14px; }
+    .admin-order-side, .admin-settings-side { position: static; }
+    .admin-detail-grid { grid-template-columns: 1fr; }
+}
+@media (max-width: 760px) {
+    .admin-product-side { grid-template-columns: 1fr; }
+    .admin-gallery-grid { grid-template-columns: repeat(3, minmax(0,1fr)); }
+    .admin-filter-bar { flex-direction: column; align-items: stretch; }
+    .admin-filter-bar > *, .admin-filter-bar input[type=search] { width: 100%; min-width: 0; }
+    .admin-page-head .btn, .admin-page-head > .admin-quick-actions { width: 100%; }
+    .pagination { padding: 12px 8px; }
+
+    /* Tabel jadi kartu bertumpuk di HP (tanpa geser samping). */
+    .admin-table { min-width: 0; }
+    .admin-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+    .admin-table, .admin-table tbody, .admin-table tr, .admin-table td { display: block; width: 100%; }
+    .admin-table tr { padding: 12px 4px; border-bottom: 1px solid var(--admin-line); }
+    .admin-table tr:last-child { border-bottom: 0; }
+    .admin-table td { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 6px 4px; border: 0; text-align: right; }
+    .admin-table td::before { content: attr(data-label); flex: none; color: var(--admin-muted); font-size: 10px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; text-align: left; }
+    .admin-table td:not([data-label])::before { content: none; }
+    .admin-table td:first-child, .admin-table td:not([data-label]) { text-align: left; justify-content: flex-start; }
+    .admin-table-wrap { overflow-x: visible; }
+    .admin-card > .admin-table-wrap { margin: 0 12px 14px; width: calc(100% - 24px); }
+    .admin-row-actions { flex-wrap: wrap; justify-content: flex-end; }
+}
+@media (max-width: 560px) {
+    .admin-gallery-grid { grid-template-columns: repeat(2, minmax(0,1fr)); }
+    .admin-card { border-radius: 10px; }
+    .admin-detail-grid { padding: 14px; gap: 14px; }
+    .admin-totals { padding: 12px 14px; }
+}
+
+/* Fieldset kategori & ukuran */
+.admin-fieldset { min-width: 0; margin: 0; padding: 12px 14px; border: 1px solid var(--admin-line); border-radius: 10px; display: grid; gap: 10px; }
+.admin-fieldset legend { padding: 0 6px; color: var(--admin-ink); font-size: 12px; font-weight: 700; }
+.admin-fieldset legend small, .admin-fieldset small { color: var(--admin-muted); font-weight: 400; }
+.admin-check-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 8px 14px; }
+.admin-size-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.admin-size-row label { display: grid; gap: 5px; font-size: 12px; font-weight: 700; }
+@media (max-width: 480px) { .admin-size-row { grid-template-columns: 1fr; } }
+
+/* Harga akhir pesanan */
+.admin-price-form { display: grid; gap: 4px; }
+.admin-price-input { width: 100%; min-width: 110px; max-width: 190px; padding: 8px 10px; border: 1px solid #D7DED4; border-radius: 8px; background: #fff; font-weight: 700; text-align: right; }
+.admin-price-input[readonly] { background: #F3F3EE; color: var(--admin-muted); }
+.admin-price-extra { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; padding: 4px 20px 0; }
+.admin-price-extra label { display: grid; gap: 6px; font-size: 12px; font-weight: 700; }
+.admin-price-actions { display: grid; gap: 8px; padding: 6px 20px 20px; }
+@media (max-width: 520px) { .admin-price-extra { grid-template-columns: 1fr; padding-inline: 14px; } .admin-price-actions { padding-inline: 14px; } .admin-price-input { max-width: none; } }
+
+/* Teks konfirmasi */
+.admin-confirm { display: grid; gap: 12px; padding: 18px 20px 20px; }
+.admin-confirm-text { width: 100%; min-height: 280px; padding: 14px; border: 1px solid #D7DED4; border-radius: 10px; background: #FCFBF8; font: 13px/1.6 'DM Sans', Arial, sans-serif; resize: vertical; }
+.admin-confirm-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.admin-confirm-status { min-height: 1.3em; margin: 0; font-size: 12px; font-weight: 700; }
+.admin-qris-preview { display: flex; align-items: center; gap: 14px; }
+.admin-qris-preview img { width: 96px; height: 96px; object-fit: contain; border: 1px solid var(--admin-line); border-radius: 8px; background: #fff; }
+.admin-qris-big { padding: 18px 20px; }
+.admin-qris-big img { width: min(100%, 320px); height: auto; border: 1px solid var(--admin-line); border-radius: 12px; background: #fff; }
+@media (max-width: 520px) { .admin-confirm { padding-inline: 14px; } .admin-confirm-actions .btn { flex: 1 1 100%; } }
+
+/* Pratinjau crop (hero & cover momen) */
+.admin-crop-form { display: grid; gap: 18px; padding: 18px 20px 20px; }
+.admin-crop-form-compact { padding: 14px; gap: 10px; }
+.admin-crop-previews { display: grid; grid-template-columns: minmax(0, 2.2fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+.admin-crop-previews figure { margin: 0; display: grid; gap: 6px; }
+.admin-crop-previews figcaption { color: var(--admin-muted); font-size: 11px; }
+.admin-crop-frame { position: relative; overflow: hidden; border-radius: 10px; background: #1c1a1b; border: 1px solid var(--admin-line); }
+.admin-crop-frame img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transition: none; }
+.admin-crop-frame.is-desktop { aspect-ratio: 16 / 9; }
+.admin-crop-frame.is-mobile { aspect-ratio: 3 / 4; max-width: 220px; }
+.admin-crop-frame.is-tile { aspect-ratio: 1 / 1; border-radius: 16px; }
+.admin-crop-frame.is-tile-wide { aspect-ratio: 1.9 / 1; border-radius: 16px; }
+.admin-crop-frame::after { content: ""; position: absolute; inset: 0; background: rgba(18, 10, 13, .38); }
+.admin-crop-overlay { position: absolute; z-index: 1; inset: 0; display: grid; place-items: center; padding: 10px; text-align: center; color: #fff; font: 700 clamp(1rem, 2.4vw, 1.7rem)/1.15 Georgia, serif; text-shadow: 0 2px 12px rgba(0,0,0,.45); }
+.admin-crop-controls { display: grid; gap: 12px; }
+.admin-crop-controls label { display: grid; gap: 5px; font-size: 12px; font-weight: 700; }
+.admin-crop-controls output { color: var(--admin-forest); font-weight: 700; margin-left: 6px; }
+.admin-crop-controls input[type=range] { width: 100%; accent-color: var(--admin-forest); }
+.admin-crop-controls select, .admin-crop-controls input[type=file] { width: 100%; max-width: 100%; }
+.cover-admin-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: 18px; }
+.cover-admin-card { margin: 0; }
+.cover-admin-card.is-wide { grid-column: span 2; }
+.cover-admin-status { margin: 0; font-size: 12px; }
+.cover-admin-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+@media (max-width: 760px) { .admin-crop-previews { grid-template-columns: 1fr; } .cover-admin-card.is-wide { grid-column: auto; } }
+
+/* Pilih produk "Baru saja ditambahkan" */
+.admin-radio-row { display: grid; gap: 8px; }
+.admin-pick { display: grid; gap: 8px; }
+.admin-pick-search { width: 100%; max-width: 420px; padding: 9px 12px; border: 1px solid #D7DED4; border-radius: 8px; }
+.admin-pick-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); gap: 8px; max-height: 420px; overflow: auto; padding: 4px; }
+.admin-pick-item { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border: 1px solid var(--admin-line); border-radius: 10px; background: #fff; cursor: pointer; }
+.admin-pick-item[hidden] { display: none; }
+.admin-pick-item:has(input:checked) { border-color: var(--admin-forest); background: #F0F5EE; }
+.admin-pick-item input { flex: none; width: 18px; height: 18px; accent-color: var(--admin-forest); }
+.admin-pick-item img { flex: none; width: 44px; height: 55px; object-fit: cover; border-radius: 6px; }
+.admin-pick-item span { min-width: 0; display: grid; font-size: 12px; }
+.admin-pick-item strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.admin-pick-item small { color: var(--admin-muted); }
+
+/* ==========================================================================
+   V5 - admin: ikon menu di tengah, form tidak meluber, panduan ukuran & catatan
+   ========================================================================== */
+body.admin-body .icon-btn, .admin-menu-btn, .admin-sidebar-close { padding: 0 !important; line-height: 0; box-sizing: border-box; place-items: center; align-items: center; justify-content: center; }
+body.admin-body .icon-btn > svg, body.admin-body .icon-btn > .icon { display: block; margin: 0; flex: none; width: 20px; height: 20px; position: static; }
+
+/* Isi kartu tidak boleh melebihi kartu; teks panjang membungkus. */
+.admin-card { min-width: 0; }
+.admin-card > .admin-form-stack, .admin-card > .admin-form-grid { box-sizing: border-box; width: auto; max-width: calc(100% - 40px); min-width: 0; }
+.admin-form-stack > *, .admin-form-grid > * { min-width: 0; max-width: 100%; }
+.admin-form-stack small, .admin-form-grid small, .admin-hint, .admin-muted, .admin-fieldset small { display: block; overflow-wrap: anywhere; word-break: break-word; line-height: 1.5; }
+.admin-form-stack code, .admin-form-grid code, .admin-hint code { overflow-wrap: anywhere; word-break: break-all; }
+.admin-form-stack input[type=file], .admin-form-grid input[type=file] { width: 100%; max-width: 100%; min-width: 0; box-sizing: border-box; }
+.admin-card > .admin-detail-list { margin: 4px 20px 14px; }
+.admin-pad { padding: 18px 20px 20px; }
+.admin-tier-hint { margin: 2px 0 0; padding: 8px 12px; border-radius: 10px; background: #FFF3F6; color: var(--admin-ink); font-size: 12px; line-height: 1.5; }
+.admin-note-line { display: block; margin-top: 2px; color: #8A6A00; overflow-wrap: anywhere; }
+.admin-guide-label { color: var(--admin-forest); white-space: nowrap; }
+.admin-guide-form .admin-table input { width: 100%; min-width: 90px; }
+
+@media (max-width: 760px) {
+    .admin-card > .admin-form-stack, .admin-card > .admin-form-grid { margin: 14px; max-width: calc(100% - 28px); }
+    .admin-card > .admin-detail-list { margin: 2px 14px 10px; }
+    .admin-pad { padding: 14px; }
+    .admin-form-grid { grid-template-columns: 1fr; }
+    .admin-span-2 { grid-column: auto; }
+}
+
+/* Ikon menu admin: pusat mutlak, tidak bergantung pada grid/padding bawaan browser HP */
+body.admin-body .icon-btn, .admin-menu-btn, .admin-sidebar-close { position: relative; -webkit-appearance: none; appearance: none; }
+body.admin-body .icon-btn > svg:only-child, .admin-menu-btn > svg:only-child, .admin-sidebar-close > svg:only-child { position: absolute; top: 50%; left: 50%; width: 20px; height: 20px; margin: -10px 0 0 -10px; display: block; }

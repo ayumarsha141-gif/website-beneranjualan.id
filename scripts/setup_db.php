@@ -25,7 +25,7 @@ $host = bj_env('DB_HOST', '127.0.0.1');
 $port = bj_env('DB_PORT', '3306');
 $name = bj_env('DB_NAME', 'beneranjualan');
 $user = bj_env('DB_USER', 'beneranjualan_app');
-$pass = bj_env('DB_PASS', '');
+$pass = (string) bj_env('DB_PASS', '');
 
 echo "Beneranjualan.id — database setup\n";
 echo "Server : {$host}:{$port}\n";

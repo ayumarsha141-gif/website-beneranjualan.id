@@ -45,7 +45,11 @@ $related = $relatedStmt->fetchAll();
 
 $stock = (int) $product['stok'];
 $low = (int) setting($pdo, 'low_stock_threshold', '3');
-$contactQuote = product_requires_whatsapp($product);
+$mto = product_made_to_order($product);
+$contactQuote = !product_cart_allowed($product);
+if ($mto) {
+    $stock = CART_MTO_MAX_QTY;
+}
 $wa = product_inquiry_url($pdo, $product);
 $current = '/produk.php?id=' . $id;
 
@@ -85,7 +89,7 @@ include __DIR__ . '/includes/header.php';
         <nav class="breadcrumb" aria-label="Breadcrumb">
             <a href="<?= e(site_url()) ?>">Beranda</a>
             <span aria-hidden="true">/</span>
-            <a href="<?= e(site_url('katalog.php')) ?>">Katalog</a>
+            <a href="<?= e(site_url('katalog.php')) ?>" data-back-to-list="katalog.php">Katalog</a>
             <?php if (!empty($product['category_slug'])): ?>
                 <span aria-hidden="true">/</span>
                 <a href="<?= e(site_url('katalog.php?kategori=' . urlencode($product['category_slug']))) ?>"><?= e($product['kategori']) ?></a>
@@ -93,6 +97,7 @@ include __DIR__ . '/includes/header.php';
             <span aria-hidden="true">/</span>
             <span><?= e($product['nama']) ?></span>
         </nav>
+        <a class="back-to-list" href="<?= e(site_url('katalog.php')) ?>" data-back-to-list="katalog.php">← Kembali ke daftar buket</a>
 
         <div class="product-detail-grid">
             <div class="product-gallery">
@@ -138,12 +143,42 @@ include __DIR__ . '/includes/header.php';
                         <span>Ketersediaan dan harga akhir dikonfirmasi via WhatsApp</span>
                     <?php elseif ($stock > 0): ?>
                         <span class="stock-dot in-stock" aria-hidden="true"></span>
-                        <span>Tersedia<?= $stock <= $low ? ' — sisa ' . $stock : '' ?></span>
+                        <span><?= $mto ? 'Dibuat sesuai pesanan' : 'Tersedia' . ($stock <= $low ? ' — sisa ' . $stock : '') ?></span>
                     <?php else: ?>
                         <span class="stock-dot out-stock" aria-hidden="true"></span>
                         <span>Habis</span>
                     <?php endif; ?>
                 </div>
+
+                <?php
+                $sizeParts = product_size_parts($product);
+                if ($sizeParts):
+                ?>
+                <section class="size-panel" aria-labelledby="sizeTitle">
+                    <h2 id="sizeTitle"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 17 17 3l4 4L7 21z"/><path d="m7 13 2 2M10 10l2 2M13 7l2 2"/></svg> Ukuran buket</h2>
+                    <div class="size-panel-body">
+                        <?php
+                        $sgData = size_guide_data($pdo);
+                        $sgIdx = size_guide_match($sgData['tiers'], (float) ($product['tinggi_cm'] ?? 0));
+                        ?>
+                        <?php if ($sgIdx !== null): ?>
+                            <div class="size-mini">
+                                <?= size_guide_figure_svg($sgIdx, count($sgData['tiers']), 'sg-svg sg-mini') ?>
+                                <span class="size-mini-pill">Ukuran <?= e($sgData['tiers'][$sgIdx]['name']) ?></span>
+                                <span class="size-mini-note">pada model <?= e(format_cm((float) $sgData['model_cm'])) ?> cm</span>
+                            </div>
+                        <?php else: ?>
+                        <svg class="size-box-art" viewBox="0 0 96 96" fill="none" stroke="#315846" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><path d="M48 12 80 28v40L48 84 16 68V28z" fill="#e8efe5"/><path d="M16 28 48 44l32-16M48 44v40"/></svg>
+                        <?php endif; ?>
+                        <div class="size-tiles">
+                            <?php foreach ($sizeParts as $sizeLabel => $sizeValue): ?>
+                                <div class="size-tile"><strong><?= e(format_cm($sizeValue)) ?></strong><small>cm</small><span><?= e($sizeLabel) ?></span></div>
+                            <?php endforeach; ?>
+                        </div>
+                    </div>
+                    <a class="text-link" href="<?= e(site_url('index.php' . ($sgIdx !== null ? '?ukuran=' . rtrim(rtrim(number_format((float) $product['tinggi_cm'], 1, '.', ''), '0'), '.') : '') . '#panduan-ukuran')) ?>">Lihat panduan ukuran</a>
+                </section>
+                <?php endif; ?>
 
                 <?php if (trim((string) $product['deskripsi']) !== ''): ?>
                 <div class="product-description">
@@ -201,7 +236,7 @@ include __DIR__ . '/includes/header.php';
                 <dl class="product-facts">
                     <div><dt>Kategori</dt><dd><?= e($product['kategori']) ?></dd></div>
                     <?php if (!$contactQuote): ?>
-                    <div><dt>Ketersediaan</dt><dd><?= $stock > 0 ? $stock . ' unit' : 'Habis' ?></dd></div>
+                    <div><dt>Ketersediaan</dt><dd><?= $mto ? 'Dibuat sesuai pesanan' : ($stock > 0 ? $stock . ' unit' : 'Habis') ?></dd></div>
                     <?php endif; ?>
                     <div><dt>Pembayaran</dt><dd>Via WhatsApp</dd></div>
                     <div><dt>Ongkir</dt><dd><?= e(setting($pdo, 'shipping_note', 'Dikonfirmasi admin sebelum pengiriman.')) ?></dd></div>

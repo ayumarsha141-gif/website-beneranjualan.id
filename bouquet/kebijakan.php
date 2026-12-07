@@ -21,7 +21,7 @@ include __DIR__ . '/includes/header.php';
             <article class="form-card"><h2>Syarat & ketentuan toko</h2><p><?= nl2br(e($store_terms)) ?></p></article>
         <?php else: ?>
             <article class="form-card"><h2>Pemesanan & ketersediaan</h2><p>Pesanan dibuat berdasarkan harga dan stok yang tercatat di sistem saat checkout. Admin akan mengonfirmasi ketersediaan bunga, jadwal, dan rincian pengiriman sebelum pesanan disiapkan. Permintaan tanggal pengiriman bukan jaminan sebelum dikonfirmasi.</p></article>
-            <article class="form-card"><h2>Pembayaran</h2><p>Pembayaran transfer manual berstatus menunggu pembayaran sampai diverifikasi admin. Jangan menganggap pesanan telah lunas sebelum status pembayaran berubah menjadi terverifikasi. Detail rekening hanya ditampilkan jika telah diisi oleh pemilik toko.</p></article>
+            <article class="form-card"><h2>Pembayaran</h2><p>Pembayaran hanya melalui QRIS. Admin mengirim QRIS dan total akhir (termasuk ongkos kirim) lewat WhatsApp setelah pesanan dikonfirmasi. Pesanan berstatus menunggu pembayaran sampai admin memverifikasi pembayaran. Jangan menganggap pesanan telah lunas sebelum status pembayaran berubah menjadi terverifikasi.</p></article>
             <article class="form-card"><h2>Pengiriman & pembatalan</h2><p>Biaya dan jangkauan pengiriman dikonfirmasi admin apabila belum tersedia perhitungan ongkir otomatis. Hubungi toko melalui kontak yang tercantum di situs untuk perubahan atau pembatalan; status pesanan dan kemungkinan pengembalian dana mengikuti kondisi pemrosesan dan pembayaran.</p></article>
         <?php endif; ?>
         <?php if ($store_privacy !== ''): ?>

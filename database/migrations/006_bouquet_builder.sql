@@ -1,0 +1,87 @@
+-- Additive V4 builder foundation. No component, stock, price or preset rows are seeded.
+CREATE TABLE bouquet_builder_components (
+    id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+    name VARCHAR(120) NOT NULL,
+    component_type VARCHAR(20) NOT NULL,
+    visual_model VARCHAR(30) NOT NULL,
+    color_code CHAR(7) NULL,
+    unit_price DECIMAL(12,2) NOT NULL DEFAULT 0.00,
+    unit VARCHAR(30) NOT NULL DEFAULT 'unit',
+    inventory_item_id BIGINT UNSIGNED NULL,
+    quote_only TINYINT(1) NOT NULL DEFAULT 1,
+    is_active TINYINT(1) NOT NULL DEFAULT 0,
+    sort_order INT NOT NULL DEFAULT 0,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    PRIMARY KEY (id),
+    KEY idx_builder_component_active (is_active, component_type, sort_order),
+    KEY idx_builder_component_inventory (inventory_item_id),
+    CONSTRAINT fk_builder_component_inventory FOREIGN KEY (inventory_item_id) REFERENCES inventory_items (id) ON DELETE SET NULL,
+    CONSTRAINT chk_builder_component_type CHECK (component_type IN ('flower', 'foliage', 'wrapping', 'ribbon', 'gift')),
+    CONSTRAINT chk_builder_component_price CHECK (unit_price >= 0),
+    CONSTRAINT chk_builder_component_color CHECK (color_code IS NULL OR color_code REGEXP '^#[0-9A-Fa-f]{6}$')
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE bouquet_builder_presets (
+    id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+    product_id BIGINT UNSIGNED NOT NULL,
+    name VARCHAR(120) NOT NULL,
+    description VARCHAR(500) NULL,
+    arrangement_key VARCHAR(20) NOT NULL DEFAULT 'round',
+    maximum_stems TINYINT UNSIGNED NOT NULL DEFAULT 12,
+    quote_only TINYINT(1) NOT NULL DEFAULT 1,
+    is_active TINYINT(1) NOT NULL DEFAULT 0,
+    created_by BIGINT UNSIGNED NULL,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    PRIMARY KEY (id),
+    UNIQUE KEY uq_builder_preset_product_name (product_id, name),
+    KEY idx_builder_preset_active (is_active, product_id),
+    CONSTRAINT fk_builder_preset_product FOREIGN KEY (product_id) REFERENCES produk (id) ON DELETE RESTRICT,
+    CONSTRAINT fk_builder_preset_admin FOREIGN KEY (created_by) REFERENCES users (id) ON DELETE SET NULL,
+    CONSTRAINT chk_builder_preset_arrangement CHECK (arrangement_key IN ('round', 'cascade', 'compact')),
+    CONSTRAINT chk_builder_preset_stems CHECK (maximum_stems BETWEEN 1 AND 60)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE bouquet_builder_compatibility (
+    id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+    preset_id BIGINT UNSIGNED NOT NULL,
+    component_id BIGINT UNSIGNED NOT NULL,
+    minimum_quantity TINYINT UNSIGNED NOT NULL DEFAULT 0,
+    maximum_quantity TINYINT UNSIGNED NOT NULL DEFAULT 12,
+    is_required TINYINT(1) NOT NULL DEFAULT 0,
+    sort_order INT NOT NULL DEFAULT 0,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (id),
+    UNIQUE KEY uq_builder_compatible_pair (preset_id, component_id),
+    KEY idx_builder_compat_component (component_id),
+    CONSTRAINT fk_builder_compat_preset FOREIGN KEY (preset_id) REFERENCES bouquet_builder_presets (id) ON DELETE CASCADE,
+    CONSTRAINT fk_builder_compat_component FOREIGN KEY (component_id) REFERENCES bouquet_builder_components (id) ON DELETE RESTRICT,
+    CONSTRAINT chk_builder_compat_quantity CHECK (maximum_quantity >= minimum_quantity AND maximum_quantity <= 60)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE bouquet_configurations (
+    id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+    configuration_token CHAR(48) NOT NULL,
+    user_id BIGINT UNSIGNED NULL,
+    preset_id BIGINT UNSIGNED NULL,
+    product_id BIGINT UNSIGNED NULL,
+    order_id BIGINT UNSIGNED NULL,
+    snapshot JSON NOT NULL,
+    estimated_total DECIMAL(12,2) NULL,
+    pricing_mode VARCHAR(16) NOT NULL DEFAULT 'quote',
+    status VARCHAR(24) NOT NULL DEFAULT 'draft',
+    customer_note VARCHAR(500) NULL,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    PRIMARY KEY (id),
+    UNIQUE KEY uq_bouquet_configuration_token (configuration_token),
+    KEY idx_bouquet_configuration_user (user_id, created_at),
+    KEY idx_bouquet_configuration_status (status, created_at),
+    CONSTRAINT fk_bouquet_configuration_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE SET NULL,
+    CONSTRAINT fk_bouquet_configuration_preset FOREIGN KEY (preset_id) REFERENCES bouquet_builder_presets (id) ON DELETE SET NULL,
+    CONSTRAINT fk_bouquet_configuration_product FOREIGN KEY (product_id) REFERENCES produk (id) ON DELETE SET NULL,
+    CONSTRAINT fk_bouquet_configuration_order FOREIGN KEY (order_id) REFERENCES pesanan (id) ON DELETE SET NULL,
+    CONSTRAINT chk_bouquet_configuration_pricing CHECK (pricing_mode IN ('fixed', 'quote')),
+    CONSTRAINT chk_bouquet_configuration_status CHECK (status IN ('draft', 'quote_requested', 'added_to_cart', 'converted', 'cancelled'))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

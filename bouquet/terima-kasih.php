@@ -26,8 +26,8 @@ if (!$order) {
     echo '<section class="section"><div class="container"><div class="empty-state empty-state-lg">
         <svg class="icon icon-lg" aria-hidden="true"><use href="#i-package"></use></svg>
         <h1>Pesanan tidak ditemukan</h1>
-        <p>Tautan pesanan tidak valid atau sudah tidak berlaku. Masukkan nomor pesanan dan email Anda untuk mencari pesanan.</p>
-        <a class="btn btn-primary" href="' . e(site_url('lacak-pesanan.php')) . '">Lacak pesanan</a>
+        <p>Tautan pesanan tidak valid atau sudah tidak berlaku. Silakan hubungi admin lewat WhatsApp bila ada kendala.</p>
+        <a class="btn btn-primary" href="' . e(site_url('katalog.php')) . '">Kembali ke katalog</a>
     </div></div></section>';
     include __DIR__ . '/includes/footer.php';
     exit;
@@ -62,7 +62,7 @@ include __DIR__ . '/includes/header.php';
     <div class="container">
         <p class="eyebrow">Konfirmasi pesanan</p>
         <h1 class="page-title">Terima kasih, <em><?= e($order['nama']) ?>.</em></h1>
-        <p class="page-lede">Pesanan Anda tercatat dengan nomor <strong><?= e($order['order_number']) ?></strong>. Simpan nomor dan tautan halaman ini untuk memantau status.</p>
+        <p class="page-lede">Pesanan Anda tercatat dengan nomor <strong><?= e($order['order_number']) ?></strong>. Simpan nomor dan tautan halaman ini untuk memantau status. Anda juga bisa membukanya kembali lewat halaman <a href="<?= e(site_url('lacak-pesanan.php')) ?>">Lacak Pesanan</a> dengan nomor pesanan dan email atau telepon saat checkout.</p>
     </div>
 </section>
 
@@ -109,7 +109,7 @@ include __DIR__ . '/includes/header.php';
 
                 <div class="payment-detail">
                     <div class="payment-total">
-                        <span>Total pesanan</span>
+                        <span><?= !empty($order['price_confirmed_at']) ? 'Total akhir (sudah dikonfirmasi admin)' : 'Total sementara' ?></span>
                         <strong><?= e(formatRupiah($order['total'])) ?></strong>
                     </div>
                     <?php if (trim((string) $order['catatan']) !== ''): ?>
@@ -117,19 +117,8 @@ include __DIR__ . '/includes/header.php';
                     <?php endif; ?>
 
                     <?php if ($order['payment_status'] === 'menunggu_pembayaran'): ?>
-                        <?php if ($hasBank): ?>
-                            <p>Silakan transfer ke rekening berikut, lalu konfirmasi ke admin:</p>
-                            <dl class="bank-box">
-                                <div><dt>Bank</dt><dd><?= e($bankName) ?></dd></div>
-                                <div><dt>Nomor rekening</dt><dd><?= e($bankNumber) ?></dd></div>
-                                <div><dt>Atas nama</dt><dd><?= e($bankHolder) ?></dd></div>
-                                <div><dt>Nominal</dt><dd><?= e(formatRupiah($order['total'])) ?></dd></div>
-                                <div><dt>Berita transfer</dt><dd><?= e($order['order_number']) ?></dd></div>
-                            </dl>
-                        <?php else: ?>
-                            <p>Instruksi pembayaran akan dikirim oleh admin melalui kontak yang Anda berikan. Pesanan belum dianggap lunas sampai pembayaran diverifikasi.</p>
-                        <?php endif; ?>
-                        <p class="summary-note"><?= e(setting($pdo, 'payment_note', 'Pembayaran diverifikasi manual oleh admin.')) ?></p>
+                        <p><strong>Pembayaran hanya melalui QRIS.</strong> Admin akan menghubungi Anda lewat WhatsApp untuk mengonfirmasi data pesanan, harga akhir (termasuk ongkir), dan mengirimkan QRIS. Mohon bayar setelah menerima total akhir dari admin.</p>
+                        <p class="summary-note"><?= e(setting($pdo, 'payment_note', 'Pembayaran hanya melalui QRIS dan diverifikasi manual oleh admin.')) ?></p>
                         <?php if ($wa !== ''): ?>
                             <a class="btn btn-whatsapp" href="<?= e($wa) ?>" target="_blank" rel="noopener noreferrer">
                                 <svg class="icon" aria-hidden="true"><use href="#i-whatsapp"></use></svg> Konfirmasi via WhatsApp
@@ -183,7 +172,8 @@ include __DIR__ . '/includes/header.php';
             </section>
 
             <section class="receipt-card receipt-actions">
-                <a class="btn btn-primary btn-block" href="<?= e(site_url('lacak-pesanan.php')) ?>">Lacak pesanan</a>
+                <?php $ty_wa = whatsapp_url($pdo, 'Halo, saya sudah membuat pesanan ' . ($order['order_number'] ?? '') . '.'); ?>
+                <?php if ($ty_wa !== ''): ?><a class="btn btn-primary btn-block" href="<?= e($ty_wa) ?>" target="_blank" rel="noopener noreferrer">Hubungi admin via WhatsApp</a><?php endif; ?>
                 <a class="btn btn-outline btn-block" href="<?= e(site_url('katalog.php')) ?>">Lanjut belanja</a>
                 <button class="btn btn-ghost btn-block" type="button" onclick="window.print()">Cetak halaman</button>
             </section>

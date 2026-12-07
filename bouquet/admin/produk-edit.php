@@ -1,6 +1,10 @@
 <?php
 require_once __DIR__ . '/../includes/config.php';
 requireAdmin();
+ensure_product_columns($pdo);
+ensure_product_categories_table($pdo);
+
+const MAX_GALLERY_IMAGES = 50;
 
 $id = (int) ($_GET['id'] ?? 0);
 $isNew = $id <= 0;
@@ -37,7 +41,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $hargaInput = preg_replace('/\D+/', '', (string) ($_POST['harga'] ?? ''));
     $harga = $pricingMode === 'quote' ? 0 : ($hargaInput === '' ? -1 : (float) $hargaInput);
     $stok = (int) ($_POST['stok'] ?? 0);
-    $categoryId = (int) ($_POST['category_id'] ?? 0);
+    $categoryIds = array_values(array_unique(array_filter(array_map('intval', (array) ($_POST['category_ids'] ?? [])))));
+    $categoryId = $categoryIds[0] ?? 0;
+    $catatanAdmin = clean_text($_POST['catatan_admin'] ?? '', 1000);
+    $hasAdminNoteCol = has_product_admin_note_column($pdo);
+    $sizeValues = [];
+    foreach (['panjang_cm', 'lebar_cm', 'tinggi_cm'] as $sizeKey) {
+        $raw = str_replace(',', '.', trim((string) ($_POST[$sizeKey] ?? '')));
+        $sizeValues[$sizeKey] = ($raw !== '' && is_numeric($raw) && (float) $raw > 0) ? min(999.9, round((float) $raw, 1)) : null;
+    }
     $isActive = !empty($_POST['is_active']) ? 1 : 0;
     $isFeatured = !empty($_POST['is_featured']) ? 1 : 0;
     $removeImage = !empty($_POST['remove_image']);
@@ -73,14 +85,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 
     $categoryName = 'Umum';
-    if ($categoryId > 0) {
-        $stmt = $pdo->prepare('SELECT * FROM categories WHERE id = ?');
-        $stmt->execute([$categoryId]);
-        $category = $stmt->fetch();
-        if (!$category) {
-            $errors[] = 'Kategori tidak ditemukan.';
+    if ($categoryIds) {
+        $in = implode(',', array_fill(0, count($categoryIds), '?'));
+        $stmt = $pdo->prepare("SELECT id, nama FROM categories WHERE id IN ($in)");
+        $stmt->execute($categoryIds);
+        $found = [];
+        foreach ($stmt->fetchAll() as $row) {
+            $found[(int) $row['id']] = $row['nama'];
+        }
+        if (count($found) !== count($categoryIds)) {
+            $errors[] = 'Ada kategori yang tidak ditemukan.';
         } else {
-            $categoryName = $category['nama'];
+            $categoryName = $found[$categoryId];
         }
     }
 
@@ -130,6 +146,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             );
             $stmt->execute([$nama, $slug, $deskripsi, $harga, $pricingMode, $availabilityMode, $pricingNote, $stok, $categoryName, $categoryId ?: null, $image, $isActive, $isFeatured]);
             $id = (int) $pdo->lastInsertId();
+            if ($hasAdminNoteCol) {
+                $pdo->prepare('UPDATE produk SET panjang_cm = ?, lebar_cm = ?, tinggi_cm = ?, catatan_admin = ? WHERE id = ?')->execute([$sizeValues['panjang_cm'], $sizeValues['lebar_cm'], $sizeValues['tinggi_cm'], $catatanAdmin !== '' ? $catatanAdmin : null, $id]);
+            } else {
+                $pdo->prepare('UPDATE produk SET panjang_cm = ?, lebar_cm = ?, tinggi_cm = ? WHERE id = ?')->execute([$sizeValues['panjang_cm'], $sizeValues['lebar_cm'], $sizeValues['tinggi_cm'], $id]);
+            }
             if ($stok > 0) {
                 $pdo->prepare(
                     'INSERT INTO stock_movements (produk_id, qty_change, movement_type, reference_type, reference_id, note, created_by, created_at)
@@ -143,6 +164,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     gambar = ?, is_active = ?, is_featured = ?, updated_at = NOW() WHERE id = ?'
             );
             $stmt->execute([$nama, $slug, $deskripsi, $harga, $pricingMode, $availabilityMode, $pricingNote, $stok, $categoryName, $categoryId ?: null, $image, $isActive, $isFeatured, $id]);
+            if ($hasAdminNoteCol) {
+                $pdo->prepare('UPDATE produk SET panjang_cm = ?, lebar_cm = ?, tinggi_cm = ?, catatan_admin = ? WHERE id = ?')->execute([$sizeValues['panjang_cm'], $sizeValues['lebar_cm'], $sizeValues['tinggi_cm'], $catatanAdmin !== '' ? $catatanAdmin : null, $id]);
+            } else {
+                $pdo->prepare('UPDATE produk SET panjang_cm = ?, lebar_cm = ?, tinggi_cm = ? WHERE id = ?')->execute([$sizeValues['panjang_cm'], $sizeValues['lebar_cm'], $sizeValues['tinggi_cm'], $id]);
+            }
             $diff = $stok - (int) $old['stok'];
             if ($diff !== 0) {
                 $pdo->prepare(
@@ -153,9 +179,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             log_admin_action($pdo, 'product_update', 'product', $id, ['nama' => $nama, 'stok_diff' => $diff]);
         }
 
-        // Additional images (max 5 per request).
+        product_set_categories($pdo, $id, $categoryIds);
+
+        // Foto tambahan: maksimal 50 foto per produk.
         if (!empty($_FILES['images']['name'][0])) {
-            $count = min(5, count($_FILES['images']['name']));
+            $existingCount = (int) $pdo->query('SELECT COUNT(*) FROM product_images WHERE produk_id = ' . (int) $id)->fetchColumn();
+            $room = max(0, MAX_GALLERY_IMAGES - $existingCount);
+            $count = min($room, count($_FILES['images']['name']));
+            if (count($_FILES['images']['name']) > $room) {
+                flash('Galeri maksimal ' . MAX_GALLERY_IMAGES . ' foto. Hanya ' . $room . ' foto pertama yang diproses.', 'error');
+            }
             $insertImage = $pdo->prepare('INSERT INTO product_images (produk_id, filename, alt_text, sort_order, created_at) VALUES (?, ?, ?, ?, NOW())');
             for ($i = 0; $i < $count; $i++) {
                 $file = [
@@ -170,7 +203,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 }
                 $upload = handle_product_upload($file);
                 if ($upload['success'] && $upload['filename']) {
-                    $insertImage->execute([$id, $upload['filename'], $nama, $i]);
+                    $insertImage->execute([$id, $upload['filename'], $nama, $existingCount + $i]);
                     $newGalleryFiles[] = $upload['filename'];
                 } else {
                     flash('Sebagian foto tambahan gagal diunggah: ' . ($upload['message'] ?? 'format tidak didukung'), 'error');
@@ -232,12 +265,20 @@ if (!$isNew) {
 }
 
 $categories = $pdo->query('SELECT * FROM categories ORDER BY sort_order, nama')->fetchAll();
+$selectedCats = $isNew ? [] : product_category_ids($pdo, $id, (int) ($product['category_id'] ?? 0));
+// Kategori utama tampil lebih dulu dalam urutan centang.
+$galleryCount = 0;
 $images = [];
 if (!$isNew) {
     $stmt = $pdo->prepare('SELECT * FROM product_images WHERE produk_id = ? ORDER BY sort_order, id');
     $stmt->execute([$id]);
     $images = $stmt->fetchAll();
+    $galleryCount = count($images);
 }
+$phpMaxFiles = (int) ini_get('max_file_uploads');
+$sgTiers = size_guide_data($pdo)['tiers'];
+$sgNow = size_guide_match($sgTiers, (float) ($product['tinggi_cm'] ?? 0));
+$hasAdminNoteCol = has_product_admin_note_column($pdo);
 
 $admin_title = $isNew ? 'Tambah Produk' : 'Edit Produk';
 $admin_page = 'products';
@@ -248,7 +289,7 @@ include __DIR__ . '/includes/admin_header.php';
 
 <div class="admin-page-head">
     <div>
-        <a class="admin-back" href="<?= e(site_url('admin/produk.php')) ?>">← Kembali ke daftar produk</a>
+        <a class="admin-back" href="<?= e(site_url('admin/produk.php')) ?>" data-back-to-list="produk.php">← Kembali ke daftar produk</a>
         <h2><?= $isNew ? 'Tambah produk' : 'Edit ' . e($product['nama']) ?></h2>
         <p class="admin-muted"><?= $isNew ? 'Produk baru akan tampil di katalog jika status aktif.' : 'Terakhir diperbarui ' . e(format_date($product['updated_at'], 'd M Y H:i')) ?></p>
     </div>
@@ -303,14 +344,27 @@ include __DIR__ . '/includes/admin_header.php';
                     <input type="text" name="pricing_note" maxlength="500" value="<?= e($product['pricing_note'] ?? '') ?>" placeholder="Contoh: harga per pcs; bundle 2 pcs Rp...; final disepakati via WhatsApp">
                     <small>Catatan ini ditampilkan bersama harga bila relevan. Pastikan sesuai pricelist terbaru.</small>
                 </label>
-                <label>Kategori
-                    <select name="category_id">
-                        <option value="0">Tanpa kategori</option>
+                <fieldset class="admin-span-2 admin-fieldset">
+                    <legend>Kategori <small>(boleh pilih lebih dari satu)</small></legend>
+                    <div class="admin-check-grid">
                         <?php foreach ($categories as $category): ?>
-                            <option value="<?= (int) $category['id'] ?>" <?= (int) $product['category_id'] === (int) $category['id'] ? 'selected' : '' ?>><?= e($category['nama']) ?><?= (int) $category['is_active'] ? '' : ' (nonaktif)' ?></option>
+                            <label class="admin-check-inline"><input type="checkbox" name="category_ids[]" value="<?= (int) $category['id'] ?>" <?= in_array((int) $category['id'], $selectedCats, true) ? 'checked' : '' ?>> <span><?= e($category['nama']) ?><?= (int) $category['is_active'] ? '' : ' (nonaktif)' ?></span></label>
                         <?php endforeach; ?>
-                    </select>
-                    <small><a href="<?= e(site_url('admin/kategori.php')) ?>">Kelola kategori</a></small>
+                    </div>
+                    <small>Produk tampil di semua kategori yang dicentang. Kategori yang dicentang paling atas dalam daftar menjadi kategori utama. <a href="<?= e(site_url('admin/kategori.php')) ?>">Kelola kategori</a></small>
+                </fieldset>
+                <fieldset class="admin-span-2 admin-fieldset">
+                    <legend>Ukuran buket <small>(cm, opsional)</small></legend>
+                    <div class="admin-size-row">
+                        <label>Panjang <input type="number" name="panjang_cm" step="0.1" min="0" max="999" inputmode="decimal" value="<?= e($product['panjang_cm'] ?? '') ?>" placeholder="cth. 30"></label>
+                        <label>Lebar <input type="number" name="lebar_cm" step="0.1" min="0" max="999" inputmode="decimal" value="<?= e($product['lebar_cm'] ?? '') ?>" placeholder="cth. 20"></label>
+                        <label>Tinggi <input type="number" name="tinggi_cm" step="0.1" min="0" max="999" inputmode="decimal" value="<?= e($product['tinggi_cm'] ?? '') ?>" placeholder="cth. 45"></label>
+                    </div>
+                    <p class="admin-tier-hint" data-tier-hint data-tiers="<?= e(json_encode(array_map(static fn ($t) => ['name' => $t['name'], 'min' => $t['min'], 'max' => $t['max']], $sgTiers), JSON_UNESCAPED_UNICODE)) ?>"><?= $sgNow !== null ? 'Tinggi ' . e(format_cm((float) $product['tinggi_cm'])) . ' cm → ukuran <strong>' . e($sgTiers[$sgNow]['name']) . '</strong> di panduan ukuran.' : 'Isi tinggi untuk melihat ukurannya di panduan (Petite, Signature, Grand).' ?></p>
+                    <small>Tampil di kartu produk dan halaman detail. Boleh diisi sebagian.</small>
+                </fieldset>
+                <label class="admin-span-2">Catatan admin <small>(hanya terlihat admin, tidak tampil ke pelanggan<?= $hasAdminNoteCol ? '' : ' — jalankan migration 014 agar tersimpan' ?>)</small>
+                    <textarea name="catatan_admin" rows="3" maxlength="1000" placeholder="Contoh: request 50 rb → ukuran 35 × 15 cm"><?= e($product['catatan_admin'] ?? '') ?></textarea>
                 </label>
                 <div class="admin-flag-box">
                     <label class="admin-check-inline"><input type="checkbox" name="is_active" value="1" <?= (int) $product['is_active'] ? 'checked' : '' ?>> Tampil di katalog</label>
@@ -320,11 +374,11 @@ include __DIR__ . '/includes/admin_header.php';
         </section>
 
         <section class="admin-card">
-            <div class="admin-card-head"><h3>Foto tambahan</h3><span class="admin-table-sub">Maks. 5 foto per unggahan</span></div>
+            <div class="admin-card-head"><h3>Foto tambahan</h3><span class="admin-table-sub"><?= (int) $galleryCount ?>/<?= MAX_GALLERY_IMAGES ?> foto</span></div>
             <div class="admin-form-grid">
                 <label class="admin-span-2">Tambah foto galeri
-                    <input type="file" name="images[]" accept="image/jpeg,image/png,image/webp" multiple>
-                    <small>JPG, PNG, atau WebP. Maksimal 4 MB per file.</small>
+                    <input type="file" name="images[]" accept="image/jpeg,image/png,image/webp" multiple data-max-files="<?= (int) max(0, MAX_GALLERY_IMAGES - $galleryCount) ?>">
+                    <small>JPG, PNG, atau WebP. Maksimal 4 MB per file dan <?= MAX_GALLERY_IMAGES ?> foto per produk (sisa <?= (int) max(0, MAX_GALLERY_IMAGES - $galleryCount) ?>).<?php if ($phpMaxFiles > 0 && $phpMaxFiles < MAX_GALLERY_IMAGES): ?> <strong>Server ini baru mengizinkan <?= $phpMaxFiles ?> file sekali unggah</strong>; naikkan <code>max_file_uploads</code> di php.ini bila ingin lebih, atau unggah bertahap.<?php endif; ?></small>
                 </label>
             </div>
             <?php if ($images): ?>
@@ -348,7 +402,7 @@ include __DIR__ . '/includes/admin_header.php';
 
         <div class="admin-form-actions">
             <button class="btn btn-primary btn-lg" type="submit">Simpan produk</button>
-            <a class="btn btn-ghost" href="<?= e(site_url('admin/produk.php')) ?>">Batal</a>
+            <a class="btn btn-ghost" href="<?= e(site_url('admin/produk.php')) ?>" data-back-to-list="produk.php">Batal</a>
         </div>
     </div>
 

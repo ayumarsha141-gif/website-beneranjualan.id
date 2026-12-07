@@ -27,8 +27,8 @@
         drawer.setAttribute('aria-hidden', String(!open));
         menuButton.setAttribute('aria-expanded', String(open));
         document.body.classList.toggle('menu-open', open);
-        if (open) $('[data-close-menu]', drawer)?.focus();
-        else menuButton.focus();
+        if (open) $('[data-close-menu]', drawer)?.focus({ preventScroll: true });
+        else menuButton.focus({ preventScroll: true });
     };
     menuButton?.addEventListener('click', () => setDrawer(menuButton.getAttribute('aria-expanded') !== 'true'));
     $$('[data-close-menu]').forEach((el) => el.addEventListener('click', () => setDrawer(false)));
@@ -175,13 +175,8 @@
         }
     }));
 
-    $$('[data-debounce]').forEach((input) => {
-        let timer;
-        input.addEventListener('input', () => {
-            window.clearTimeout(timer);
-            timer = window.setTimeout(() => input.form?.requestSubmit(), 450);
-        });
-    });
+    // Pencarian katalog tidak lagi memuat ulang halaman tiap ketikan: saran muncul
+    // lewat theme-bouqetwe.js, dan pencarian penuh dikirim saat menekan Enter.
 
     $$('form[data-checkout-form]').forEach((form) => form.addEventListener('submit', () => {
         const button = $('[data-submit-checkout]', form);

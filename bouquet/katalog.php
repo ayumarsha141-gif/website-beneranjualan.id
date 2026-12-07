@@ -1,10 +1,16 @@
 <?php
 require_once __DIR__ . '/includes/config.php';
+require_once __DIR__ . '/includes/occasions.php';
 
 $q = clean_text($_GET['q'] ?? '', 80);
 $category_slug = clean_text($_GET['kategori'] ?? '', 120);
-$min_price = ($_GET['min'] ?? '') !== '' ? max(0, (float) $_GET['min']) : null;
-$max_price = ($_GET['max'] ?? '') !== '' ? max(0, (float) $_GET['max']) : null;
+ensure_product_categories_table($pdo);
+/* Harga boleh diketik fleksibel: 50000, 50.000, 50rb, 50k, 1,5jt. */
+$min_price = parse_rupiah_input($_GET['min'] ?? '');
+$max_price = parse_rupiah_input($_GET['max'] ?? '');
+if ($min_price !== null && $max_price !== null && $min_price > $max_price) {
+    [$min_price, $max_price] = [$max_price, $min_price];
+}
 $in_stock = ($_GET['stok'] ?? '') === '1';
 $sort = $_GET['sort'] ?? 'newest';
 $allowed_sorts = [
@@ -18,12 +24,19 @@ if (!isset($allowed_sorts[$sort])) {
 }
 
 $active_category = null;
+$active_occasion = null;
 if ($category_slug !== '') {
-    $stmt = $pdo->prepare('SELECT * FROM categories WHERE slug = ? AND is_active = 1');
-    $stmt->execute([$category_slug]);
-    $active_category = $stmt->fetch() ?: null;
-    if (!$active_category) {
-        $category_slug = '';
+    $active_occasion = occasion_def_by_value($category_slug);
+    if ($active_occasion) {
+        /* Momen yang belum punya kategori: disaring lewat kata kunci nama/kategori produk. */
+        $active_category = ['nama' => $active_occasion['label'], 'slug' => $category_slug, 'deskripsi' => ''];
+    } else {
+        $stmt = $pdo->prepare('SELECT * FROM categories WHERE slug = ? AND is_active = 1');
+        $stmt->execute([$category_slug]);
+        $active_category = $stmt->fetch() ?: null;
+        if (!$active_category) {
+            $category_slug = '';
+        }
     }
 }
 
@@ -36,10 +49,17 @@ if ($q !== '') {
     $params[] = $like;
     $params[] = $like;
 }
-if ($category_slug !== '') {
-    $where[] = '(c.slug = ? OR p.kategori = ?)';
+if ($active_occasion) {
+    [$occSql, $occParams] = occasion_keys_where($active_occasion);
+    $where[] = $occSql;
+    foreach ($occParams as $op) {
+        $params[] = $op;
+    }
+} elseif ($category_slug !== '') {
+    $where[] = '(c.slug = ? OR p.kategori = ? OR EXISTS (SELECT 1 FROM product_categories pc JOIN categories c2 ON c2.id = pc.category_id WHERE pc.produk_id = p.id AND c2.slug = ?))';
     $params[] = $category_slug;
     $params[] = $active_category['nama'] ?? $category_slug;
+    $params[] = $category_slug;
 }
 if ($min_price !== null) {
     $where[] = 'p.harga >= ?';
@@ -74,15 +94,7 @@ $stmt = $pdo->prepare(
 $stmt->execute($params);
 $products = $stmt->fetchAll();
 
-$categories = $pdo->query(
-    "SELECT c.*, COUNT(p.id) AS product_count
-     FROM categories c
-     LEFT JOIN produk p ON p.category_id = c.id AND p.is_active = 1 AND p.is_demo = 0
-     WHERE c.is_active = 1
-     GROUP BY c.id
-     HAVING COUNT(p.id) > 0
-     ORDER BY c.sort_order, c.nama"
-)->fetchAll();
+$momen_options = occasion_filter_options($pdo);
 
 $bounds = $pdo->query('SELECT MIN(harga) AS min_price, MAX(harga) AS max_price FROM produk WHERE is_active = 1 AND is_demo = 0')->fetch();
 $filter_query = array_filter([
@@ -135,10 +147,10 @@ include __DIR__ . '/includes/header.php';
                 <span>Filter & urutan</span>
                 <svg class="icon icon-xs" aria-hidden="true"><use href="#i-chevron-down"></use></svg>
             </summary>
-            <form method="get" action="<?= e(site_url('katalog.php')) ?>" class="filter-form">
+            <form method="get" action="<?= e(site_url('katalog.php')) ?>#hasil" class="filter-form" data-auto-filter>
                 <div class="field">
                     <label for="filterQ">Cari</label>
-                    <input id="filterQ" type="search" name="q" value="<?= e($q) ?>" placeholder="Nama buket atau momen" data-debounce>
+                    <input id="filterQ" type="search" name="q" value="<?= e($q) ?>" placeholder="Nama buket atau momen" autocomplete="off" data-suggest>
                 </div>
 
                 <fieldset class="field">
@@ -147,23 +159,39 @@ include __DIR__ . '/includes/header.php';
                         <input type="radio" name="kategori" value="" <?= $category_slug === '' ? 'checked' : '' ?>>
                         <span>Semua momen</span>
                     </label>
-                    <?php foreach ($categories as $cat): ?>
+                    <?php foreach ($momen_options as $opt): ?>
                     <label class="check-row">
-                        <input type="radio" name="kategori" value="<?= e($cat['slug']) ?>" <?= $category_slug === $cat['slug'] ? 'checked' : '' ?>>
-                        <span><?= e($cat['nama']) ?> <small>(<?= (int) $cat['product_count'] ?>)</small></span>
+                        <input type="radio" name="kategori" value="<?= e($opt['value']) ?>" <?= $category_slug === $opt['value'] ? 'checked' : '' ?>>
+                        <span><?= e($opt['label']) ?> <small>(<?= (int) $opt['count'] ?>)</small></span>
                     </label>
                     <?php endforeach; ?>
                 </fieldset>
 
                 <div class="field">
                     <span class="field-label">Kisaran harga</span>
+                    <div class="price-chips" role="group" aria-label="Pilihan cepat harga">
+                        <?php
+                        $price_presets = [
+                            ['Semua', null, null],
+                            ['Di bawah 50rb', null, 49999],
+                            ['50rb – 100rb', 50000, 99999],
+                            ['100rb – 200rb', 100000, 199999],
+                            ['200rb ke atas', 200000, null],
+                        ];
+                        foreach ($price_presets as [$plabel, $pmin, $pmax]):
+                            $active = ($min_price === null ? null : (int) $min_price) === $pmin && ($max_price === null ? null : (int) $max_price) === $pmax;
+                        ?>
+                        <button type="button" class="price-chip<?= $active ? ' is-active' : '' ?>" data-price-min="<?= $pmin ?? '' ?>" data-price-max="<?= $pmax ?? '' ?>" aria-pressed="<?= $active ? 'true' : 'false' ?>"><?= e($plabel) ?></button>
+                        <?php endforeach; ?>
+                    </div>
                     <div class="range-row">
                         <label class="visually-hidden" for="filterMin">Harga minimum</label>
-                        <input id="filterMin" type="number" name="min" min="0" step="1000" placeholder="Min" value="<?= $min_price !== null ? (int) $min_price : '' ?>">
+                        <input id="filterMin" type="text" inputmode="numeric" name="min" placeholder="Min" autocomplete="off" data-price-input value="<?= $min_price !== null ? (int) $min_price : '' ?>">
                         <span aria-hidden="true">—</span>
                         <label class="visually-hidden" for="filterMax">Harga maksimum</label>
-                        <input id="filterMax" type="number" name="max" min="0" step="1000" placeholder="Maks" value="<?= $max_price !== null ? (int) $max_price : '' ?>">
+                        <input id="filterMax" type="text" inputmode="numeric" name="max" placeholder="Maks" autocomplete="off" data-price-input value="<?= $max_price !== null ? (int) $max_price : '' ?>">
                     </div>
+                    <small class="field-hint">Ketik angka saja, mis. <strong>50000</strong>, atau singkat: <strong>50rb</strong>, <strong>50k</strong>, <strong>1,5jt</strong>. Otomatis diubah ke rupiah.</small>
                 </div>
 
                 <label class="check-row">
@@ -182,13 +210,13 @@ include __DIR__ . '/includes/header.php';
                 </div>
 
                 <div class="filter-actions">
-                    <button class="btn btn-primary btn-block" type="submit">Terapkan</button>
+                    <button class="btn btn-primary btn-block" type="submit" data-apply-btn>Terapkan</button>
                     <a class="btn btn-ghost btn-block" href="<?= e(site_url('katalog.php')) ?>">Reset filter</a>
                 </div>
             </form>
         </details>
 
-        <div class="catalog-results">
+        <div class="catalog-results" id="hasil">
             <?php if ($products): ?>
                 <div class="product-grid product-grid-catalog">
                     <?php foreach ($products as $product): ?>

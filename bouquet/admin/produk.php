@@ -10,7 +10,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $active = $action === 'restore' ? 1 : 0;
         $pdo->prepare('UPDATE produk SET is_active = ?, updated_at = NOW() WHERE id = ?')->execute([$active, $productId]);
         log_admin_action($pdo, 'product_' . $action, 'product', $productId, []);
-        redirect('admin/produk.php', $action === 'archive' ? 'Produk diarsipkan dari katalog.' : 'Produk diaktifkan kembali.', 'success');
+        $msg = $action === 'archive' ? 'Produk diarsipkan dari katalog.' : 'Produk diaktifkan kembali.';
+        // Kembali ke halaman daftar yang sama (halaman ke-berapa, filter, pencarian).
+        $ret = (string) ($_POST['return'] ?? '');
+        if ($ret !== '' && $ret[0] === '/' && !str_starts_with($ret, '//') && str_contains($ret, 'produk.php') && !str_contains($ret, "\n") && !str_contains($ret, "\r")) {
+            flash($msg, 'success');
+            header('Location: ' . $ret);
+            exit;
+        }
+        redirect('admin/produk.php', $msg, 'success');
     }
     redirect('admin/produk.php', 'Aksi produk tidak valid.', 'error');
 }
@@ -23,24 +31,24 @@ $lowThreshold = (int) setting($pdo, 'low_stock_threshold', '3');
 $where = ['1=1'];
 $params = [];
 if ($q !== '') {
-    $where[] = '(nama LIKE ? OR kategori LIKE ? OR slug LIKE ?)';
+    $where[] = '(p.nama LIKE ? OR p.kategori LIKE ? OR p.slug LIKE ?)';
     $like = '%' . $q . '%';
     array_push($params, $like, $like, $like);
 }
 if ($visibility === 'active') {
-    $where[] = 'is_active = 1';
+    $where[] = 'p.is_active = 1';
 } elseif ($visibility === 'archived') {
-    $where[] = 'is_active = 0';
+    $where[] = 'p.is_active = 0';
 } else {
     $visibility = 'all';
 }
 if ($lowOnly) {
-    $where[] = "availability_mode = 'stock' AND stok <= ?";
+    $where[] = "p.availability_mode = 'stock' AND p.stok <= ?";
     $params[] = $lowThreshold;
 }
 $whereSql = implode(' AND ', $where);
 
-$countStmt = $pdo->prepare("SELECT COUNT(*) FROM produk WHERE $whereSql");
+$countStmt = $pdo->prepare("SELECT COUNT(*) FROM produk p WHERE $whereSql");
 $countStmt->execute($params);
 $total = (int) $countStmt->fetchColumn();
 
@@ -115,6 +123,7 @@ include __DIR__ . '/includes/admin_header.php';
                             <img src="<?= e(product_image_url($product['gambar'])) ?>" alt="" width="44" height="55" loading="lazy">
                             <div>
                                 <a class="admin-table-title" href="<?= e(site_url('admin/produk-edit.php?id=' . (int) $product['id'])) ?>"><?= e($product['nama']) ?></a>
+                                <?php if (!empty($product['catatan_admin'])): ?><span class="admin-table-sub admin-note-line" title="Catatan admin">📝 <?= e(excerpt((string) $product['catatan_admin'], 60)) ?></span><?php endif; ?>
                                 <span class="admin-table-sub">
                                     <?php if ((int) $product['is_demo'] === 1): ?><span class="badge badge-demo">Demo</span> <?php endif; ?>
                                     <?php if ((int) $product['is_featured'] === 1): ?>Unggulan <?php endif; ?>
@@ -141,6 +150,7 @@ include __DIR__ . '/includes/admin_header.php';
                             <form method="post" data-confirm-form="<?= (int) $product['is_active'] ? 'Arsipkan produk ini dari katalog?' : 'Aktifkan produk ini kembali?' ?>">
                                 <?= csrfField() ?>
                                 <input type="hidden" name="product_id" value="<?= (int) $product['id'] ?>">
+                                <input type="hidden" name="return" value="<?= e($_SERVER['REQUEST_URI'] ?? '') ?>">
                                 <input type="hidden" name="action" value="<?= (int) $product['is_active'] ? 'archive' : 'restore' ?>">
                                 <button class="btn btn-ghost btn-sm" type="submit"><?= (int) $product['is_active'] ? 'Arsipkan' : 'Aktifkan' ?></button>
                             </form>

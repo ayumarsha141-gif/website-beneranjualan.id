@@ -22,6 +22,11 @@ $admin_nav = [
     ['key' => 'orders', 'label' => 'Pesanan', 'href' => 'pesanan.php', 'icon' => 'i-package', 'count' => $admin_new_orders],
     ['key' => 'products', 'label' => 'Produk', 'href' => 'produk.php', 'icon' => 'i-flower'],
     ['key' => 'categories', 'label' => 'Kategori', 'href' => 'kategori.php', 'icon' => 'i-tag'],
+    ['key' => 'home', 'label' => 'Atur Beranda', 'href' => 'beranda.php', 'icon' => 'i-flower'],
+    ['key' => 'size_guide', 'label' => 'Panduan Ukuran', 'href' => 'panduan-ukuran.php', 'icon' => 'i-package'],
+    ['key' => 'occasion_covers', 'label' => 'Cover Momen', 'href' => 'cover-momen.php', 'icon' => 'i-flower'],
+    ['key' => 'testimonials', 'label' => 'Testimoni', 'href' => 'testimoni.php', 'icon' => 'i-users'],
+    ['key' => 'qris', 'label' => 'QRIS', 'href' => 'qris.php', 'icon' => 'i-package'],
     ['key' => 'inventory', 'label' => 'Inventaris', 'href' => 'inventaris.php', 'icon' => 'i-refresh'],
     ['key' => 'customers', 'label' => 'Pelanggan', 'href' => 'pelanggan.php', 'icon' => 'i-users'],
     ['key' => 'reports', 'label' => 'Laporan', 'href' => 'laporan.php', 'icon' => 'i-trend'],
@@ -40,7 +45,7 @@ $admin_nav = [
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="<?= e(asset_url('admin.css')) ?>?v=20261108-pagination">
+    <link rel="stylesheet" href="<?= e(asset_url('admin.css')) ?>?v=20261207-v7">
 </head>
 <body class="admin-body">
 <?php include __DIR__ . '/../../includes/icons.php'; ?>

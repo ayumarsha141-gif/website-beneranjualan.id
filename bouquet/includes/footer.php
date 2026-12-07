@@ -14,7 +14,7 @@ foreach (['instagram' => 'Instagram', 'facebook' => 'Facebook', 'tiktok' => 'Tik
 }
 $footer_categories = [];
 try {
-    $footer_categories = $pdo->query('SELECT c.nama, c.slug FROM categories c WHERE c.is_active = 1 AND EXISTS (SELECT 1 FROM produk p WHERE p.category_id = c.id AND p.is_active = 1 AND p.is_demo = 0) ORDER BY c.sort_order, c.nama LIMIT 5')->fetchAll();
+    $footer_categories = $pdo->query('SELECT c.nama, c.slug FROM categories c WHERE c.is_active = 1 AND EXISTS (SELECT 1 FROM produk p WHERE p.category_id = c.id AND p.is_active = 1 AND p.is_demo = 0) ORDER BY c.sort_order, c.nama')->fetchAll();
 } catch (Throwable $e) {
     $footer_categories = [];
 }
@@ -43,7 +43,7 @@ $show_demo_notice = demo_products_exist($pdo);
 
         <div class="footer-col">
             <h2 class="footer-title">Jelajahi</h2>
-            <ul>
+            <ul class="<?= count($footer_categories) > 6 ? 'footer-list-cols' : '' ?>">
                 <li><a href="<?= e(site_url('katalog.php')) ?>">Semua koleksi</a></li>
                 <?php foreach ($footer_categories as $cat): ?>
                     <li><a href="<?= e(site_url('katalog.php?kategori=' . urlencode($cat['slug']))) ?>"><?= e($cat['nama']) ?></a></li>
@@ -77,7 +77,7 @@ $show_demo_notice = demo_products_exist($pdo);
 
     <div class="container footer-bottom">
         <p>&copy; <?= date('Y') ?> <?= e($footer_store) ?>. Hak cipta dilindungi.</p>
-        <p class="footer-payment-note"><svg class="icon icon-xs" aria-hidden="true"><use href="#i-lock"></use></svg> Pembayaran transfer manual diverifikasi admin.</p>
+        <p class="footer-payment-note"><svg class="icon icon-xs" aria-hidden="true"><use href="#i-lock"></use></svg> Pembayaran hanya melalui QRIS, diverifikasi admin.</p>
     </div>
 
     <?php if ($show_demo_notice): ?>
@@ -99,7 +99,9 @@ $show_demo_notice = demo_products_exist($pdo);
 
 <div class="toast-region" id="toastRegion" role="status" aria-live="polite"></div>
 
-<script src="<?= e(asset_url('main.js')) ?>?v=20261108-v2" defer></script>
-<?php if (($current_page ?? '') === 'home'): ?><script type="module" src="<?= e(asset_url('florist-world.js')) ?>?v=20261108-anchor"></script><?php endif; ?>
+<script src="<?= e(asset_url('main.js')) ?>?v=20261203-v4" defer></script>
+<script src="<?= e(asset_url('theme-bouqetwe.js')) ?>?v=20261207-v10" defer></script>
+<script src="<?= e(asset_url('list-memory.js')) ?>?v=1" defer></script>
+<?php if (!empty($load_world)): ?><script type="module" src="<?= e(asset_url('florist-world.js')) ?>?v=20261108-anchor"></script><?php endif; ?>
 </body>
 </html>

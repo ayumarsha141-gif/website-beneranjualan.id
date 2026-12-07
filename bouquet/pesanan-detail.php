@@ -72,7 +72,7 @@ include __DIR__ . '/includes/header.php';
                 <dl class="summary-list receipt-totals">
                     <div><dt>Subtotal</dt><dd><?= e(formatRupiah($order['subtotal'])) ?></dd></div>
                     <div><dt>Ongkos kirim</dt><dd><?= (float) $order['shipping_cost'] > 0 ? e(formatRupiah($order['shipping_cost'])) : 'Dikonfirmasi admin' ?></dd></div>
-                    <div class="summary-total"><dt>Total</dt><dd><?= e(formatRupiah($order['total'])) ?></dd></div>
+                    <div class="summary-total"><dt><?= !empty($order['price_confirmed_at']) ? 'Total akhir (dikonfirmasi admin)' : 'Total sementara' ?></dt><dd><?= e(formatRupiah($order['total'])) ?></dd></div>
                 </dl>
             </section>
 

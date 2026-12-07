@@ -1,0 +1,3 @@
+# V4 builder browser evidence
+
+`builder-mobile-390x844-qa-fixture.png` is a headless Edge/SwiftShader capture of the actual Three.js builder with temporary QA-only flower/wrapping rows. These are test fixtures, not commercial catalog entries. The fixtures were removed after the test. The browser test exercised quantity changes, drag rotation, front/side/top presets, wheel/button zoom and reset. One QA single-flower render used 11 draw calls/7,176 triangles under SwiftShader; this is not a physical-device FPS/memory benchmark. The production local database currently has no configured builder components or presets, so `builder.php` correctly displays the unconfigured/WhatsApp state until the owner adds verified data through Admin → 3D Bouquet.

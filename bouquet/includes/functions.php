@@ -112,6 +112,22 @@ function product_requires_whatsapp(array $product): bool
         || !in_array((string) ($product['pricing_mode'] ?? 'fixed'), ['fixed'], true);
 }
 
+/** Bisa masuk keranjang: harga tidak "tanya harga" dan nominalnya lebih dari nol. */
+function product_cart_allowed(array $product): bool
+{
+    return (string) ($product['pricing_mode'] ?? 'fixed') !== 'quote'
+        && (float) ($product['harga'] ?? 0) > 0;
+}
+
+/** Produk dibuat sesuai pesanan: tidak dibatasi stok internal. */
+function product_made_to_order(array $product): bool
+{
+    return (string) ($product['availability_mode'] ?? 'stock') === 'request';
+}
+
+/** Batas jumlah per item untuk produk yang tidak memakai stok. */
+const CART_MTO_MAX_QTY = 20;
+
 function product_inquiry_url(PDO $pdo, array $product): string
 {
     $name = trim((string) ($product['nama'] ?? 'produk pilihan'));
@@ -304,14 +320,35 @@ function setting_set(PDO $pdo, string $key, string $value): void
     $stmt->execute([$key, $value]);
 }
 
-function whatsapp_url(PDO $pdo, string $message = ''): string
+/** Nomor WhatsApp toko bila Admin > Pengaturan belum diisi. */
+const STORE_WHATSAPP_DEFAULT = '085945883981';
+
+/** Nomor WhatsApp toko dalam format internasional (62...). */
+function store_whatsapp_number(PDO $pdo): string
 {
-    $number = preg_replace('/\D+/', '', setting($pdo, 'contact_whatsapp'));
-    if (!$number) {
-        return '';
+    $number = preg_replace('/\D+/', '', setting($pdo, 'contact_whatsapp')) ?: '';
+    if ($number === '') {
+        $number = STORE_WHATSAPP_DEFAULT;
     }
     if (str_starts_with($number, '0')) {
         $number = '62' . substr($number, 1);
+    }
+    return $number;
+}
+
+/** Tampilan nomor, mis. 0859 4588 3981. */
+function store_whatsapp_display(PDO $pdo): string
+{
+    $number = store_whatsapp_number($pdo);
+    $local = str_starts_with($number, '62') ? '0' . substr($number, 2) : $number;
+    return trim(chunk_split($local, 4, ' '));
+}
+
+function whatsapp_url(PDO $pdo, string $message = ''): string
+{
+    $number = store_whatsapp_number($pdo);
+    if ($number === '') {
+        return '';
     }
     $url = 'https://wa.me/' . $number;
     if ($message !== '') {
@@ -373,12 +410,13 @@ function cart_items(PDO $pdo): array
             $warnings[] = $p['nama'] . ' sedang tidak dijual dan telah diabaikan.';
             continue;
         }
-        if (product_requires_whatsapp($p)) {
+        if (!product_cart_allowed($p)) {
             unset($_SESSION['cart'][$id]);
-            $warnings[] = $p['nama'] . ' perlu dikonfirmasi langsung melalui WhatsApp dan tidak masuk ke keranjang harga tetap.';
+            $warnings[] = $p['nama'] . ' perlu dikonfirmasi langsung melalui WhatsApp dan tidak masuk ke keranjang.';
             continue;
         }
-        $stock = (int) $p['stok'];
+        $madeToOrder = product_made_to_order($p);
+        $stock = $madeToOrder ? CART_MTO_MAX_QTY : (int) $p['stok'];
         if ($stock <= 0) {
             $warnings[] = $p['nama'] . ' sedang habis dan belum dapat dipesan.';
         } elseif ($qty > $stock) {
@@ -411,10 +449,10 @@ function cart_add(PDO $pdo, int $productId, int $qty = 1): array
     if (!$p || (int) $p['is_active'] !== 1 || (int) $p['is_demo'] === 1) {
         return ['success' => false, 'message' => 'Produk tidak tersedia.'];
     }
-    if (product_requires_whatsapp($p)) {
-        return ['success' => false, 'message' => 'Harga atau ketersediaan produk ini dikonfirmasi melalui WhatsApp.'];
+    if (!product_cart_allowed($p)) {
+        return ['success' => false, 'message' => 'Harga produk ini dikonfirmasi melalui WhatsApp.'];
     }
-    $stock = (int) $p['stok'];
+    $stock = product_made_to_order($p) ? CART_MTO_MAX_QTY : (int) $p['stok'];
     if ($stock <= 0) {
         return ['success' => false, 'message' => 'Produk sedang habis.'];
     }
@@ -438,12 +476,13 @@ function cart_set_qty(PDO $pdo, int $productId, int $qty): array
         unset($_SESSION['cart'][$productId]);
         return ['success' => true, 'message' => 'Produk dihapus dari keranjang.', 'cart_count' => cart_count()];
     }
-    $stmt = $pdo->prepare('SELECT stok FROM produk WHERE id = ?');
+    $stmt = $pdo->prepare('SELECT stok, availability_mode FROM produk WHERE id = ?');
     $stmt->execute([$productId]);
-    $stock = $stmt->fetchColumn();
-    if ($stock === false) {
+    $row = $stmt->fetch();
+    if (!$row) {
         return ['success' => false, 'message' => 'Produk tidak ditemukan.'];
     }
+    $stock = product_made_to_order($row) ? CART_MTO_MAX_QTY : (int) $row['stok'];
     if ($qty > (int) $stock) {
         $qty = (int) $stock;
         if ($qty <= 0) {
@@ -599,7 +638,7 @@ function valid_phone(string $phone): bool
 
 // ---- Uploads --------------------------------------------------------------
 
-function handle_product_upload(array $file): array
+function handle_product_upload(array $file, string $prefix = 'produk'): array
 {
     if (($file['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_NO_FILE) {
         return ['success' => true, 'filename' => null];
@@ -630,7 +669,7 @@ function handle_product_upload(array $file): array
     if (!is_dir($dir) && !@mkdir($dir, 0775, true)) {
         return ['success' => false, 'message' => 'Folder upload tidak dapat dibuat.'];
     }
-    $filename = 'produk-' . date('Ymd') . '-' . bin2hex(random_bytes(6)) . '.' . $allowed[$mime];
+    $filename = preg_replace('/[^a-z0-9]/', '', strtolower($prefix)) . '-' . date('Ymd') . '-' . bin2hex(random_bytes(6)) . '.' . $allowed[$mime];
     if (!move_uploaded_file($file['tmp_name'], $dir . '/' . $filename)) {
         return ['success' => false, 'message' => 'Gambar gagal disimpan.'];
     }
@@ -727,3 +766,5 @@ function demo_products_exist(PDO $pdo): bool
         return false;
     }
 }
+
+require_once __DIR__ . '/extras.php';

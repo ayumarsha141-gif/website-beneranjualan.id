@@ -22,6 +22,9 @@ try {
 $promo_active = setting($pdo, 'promo_active', '0') === '1';
 $promo_banner = trim(setting($pdo, 'promo_banner'));
 $account = current_user();
+$contact_wa_url = whatsapp_url($pdo, 'Halo, saya ingin bertanya tentang buket.');
+require_once __DIR__ . '/occasions.php';
+$occasion_links = occasion_nav_links($pdo);
 ?>
 <!DOCTYPE html>
 <html lang="id">
@@ -46,8 +49,9 @@ $account = current_user();
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="<?= e(asset_url('styles.css')) ?>?v=20261108-pagination">
-    <?php if ($current_page === 'home'): ?><link rel="stylesheet" href="<?= e(asset_url('florist-world.css')) ?>?v=20261108-anchor"><?php endif; ?>
-    <link rel="icon" href="<?= e(asset_url('images/favicon.svg')) ?>" type="image/svg+xml">
+    <link rel="stylesheet" href="<?= e(asset_url('theme-bouqetwe.css')) ?>?v=20261207-v7">
+    <?php if (!empty($load_world)): ?><link rel="stylesheet" href="<?= e(asset_url('florist-world.css')) ?>?v=20261108-anchor"><?php endif; ?>
+    <link rel="icon" href="<?= e(asset_url('images/favicon.png')) ?>" type="image/png">
 </head>
 <body class="<?= e($body_class ?? '') ?>">
 <a class="skip-link" href="#main">Lewati ke konten utama</a>
@@ -68,16 +72,7 @@ $account = current_user();
         </button>
 
         <a class="wordmark" href="<?= e(site_url()) ?>" aria-label="<?= e($store_name) ?> — beranda">
-            <span class="wordmark-flower" aria-hidden="true">
-                <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.4">
-                    <path d="M16 29V15"/>
-                    <path d="M16 21c-5-1-7.5-4.5-7.5-8.5 4.4 0 7 3 7.5 8.5Z"/>
-                    <path d="M16 24c5-1 7.5-4.5 7.5-8.5-4.4 0-7 3-7.5 8.5Z"/>
-                    <circle cx="16" cy="10" r="3.4"/>
-                    <circle cx="11.5" cy="12.5" r="2.7"/>
-                    <circle cx="20.5" cy="12.5" r="2.7"/>
-                </svg>
-            </span>
+            <img class="wordmark-logo" src="<?= e(asset_url('images/logo.jpg')) ?>" alt="" width="52" height="52">
             <span class="wordmark-text"><?= e($store_name) ?></span>
         </a>
 
@@ -89,13 +84,18 @@ $account = current_user();
                 </button>
                 <div class="nav-drop">
                     <a href="<?= e(site_url('katalog.php')) ?>">Semua koleksi</a>
-                    <?php foreach ($nav_categories as $cat): ?>
-                        <a href="<?= e(site_url('katalog.php?kategori=' . urlencode($cat['slug']))) ?>"><?= e($cat['nama']) ?></a>
+                    <?php foreach ($occasion_links as $oc): ?>
+                        <a href="<?= e($oc['url']) ?>"><?= e($oc['label']) ?></a>
                     <?php endforeach; ?>
                 </div>
             </div>
             <a href="<?= e($current_page === 'home' ? '#cara-pesan' : site_url('index.php#cara-pesan')) ?>">Cara Pesan</a>
+            <a href="<?= e(site_url('lacak-pesanan.php')) ?>" class="<?= $current_page === 'track' ? 'is-active' : '' ?>">Lacak Pesanan</a>
+            <?php if ($contact_wa_url !== ''): ?>
+            <a href="<?= e($contact_wa_url) ?>" target="_blank" rel="noopener noreferrer">Kontak</a>
+            <?php else: ?>
             <a href="<?= e($current_page === 'home' ? '#kontak' : site_url('index.php#kontak')) ?>">Kontak</a>
+            <?php endif; ?>
         </nav>
 
         <div class="header-actions">
@@ -158,12 +158,16 @@ $account = current_user();
         </form>
         <nav class="drawer-nav" aria-label="Navigasi seluler">
             <a href="<?= e(site_url('katalog.php')) ?>">Katalog</a>
-            <?php foreach ($nav_categories as $cat): ?>
-                <a class="drawer-sub" href="<?= e(site_url('katalog.php?kategori=' . urlencode($cat['slug']))) ?>"><?= e($cat['nama']) ?></a>
+            <?php foreach ($occasion_links as $oc): ?>
+                <a class="drawer-sub" href="<?= e($oc['url']) ?>"><?= e($oc['label']) ?></a>
             <?php endforeach; ?>
             <a href="<?= e($current_page === 'home' ? '#cara-pesan' : site_url('index.php#cara-pesan')) ?>">Cara Pesan</a>
-            <a href="<?= e($current_page === 'home' ? '#kontak' : site_url('index.php#kontak')) ?>">Kontak</a>
             <a href="<?= e(site_url('lacak-pesanan.php')) ?>">Lacak Pesanan</a>
+            <?php if ($contact_wa_url !== ''): ?>
+            <a href="<?= e($contact_wa_url) ?>" target="_blank" rel="noopener noreferrer">Kontak (WhatsApp)</a>
+            <?php else: ?>
+            <a href="<?= e($current_page === 'home' ? '#kontak' : site_url('index.php#kontak')) ?>">Kontak</a>
+            <?php endif; ?>
         </nav>
         <div class="drawer-account">
             <?php if ($account): ?>

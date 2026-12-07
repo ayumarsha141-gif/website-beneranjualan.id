@@ -96,7 +96,6 @@ include __DIR__ . '/includes/header.php';
         <aside class="account-nav">
             <a class="is-active" href="<?= e(site_url('profil.php')) ?>">Profil</a>
             <a href="<?= e(site_url('pesanan-saya.php')) ?>">Pesanan saya <span><?= $orderCount ?></span></a>
-            <a href="<?= e(site_url('lacak-pesanan.php')) ?>">Lacak pesanan</a>
             <?php if (isAdmin()): ?><a href="<?= e(site_url('admin/dashboard.php')) ?>">Panel admin</a><?php endif; ?>
             <form action="<?= e(site_url('logout.php')) ?>" method="post">
                 <?= csrfField() ?>

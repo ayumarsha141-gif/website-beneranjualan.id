@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__ . '/../includes/config.php';
 requireAdmin();
+ensure_order_columns($pdo);
 
 $id = (int) ($_GET['id'] ?? 0);
 if ($id <= 0) {
@@ -110,6 +111,33 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             redirect('admin/detail-pesanan.php?id=' . $id, 'Catatan pengiriman disimpan.', 'success');
         }
 
+        if ($action === 'update_prices') {
+            if ($current['status'] === 'dibatalkan' || $current['payment_status'] === 'dibayar') {
+                throw new DomainException('Harga tidak bisa diubah karena pesanan sudah dibatalkan atau sudah dibayar.');
+            }
+            $lineStmt = $pdo->prepare('SELECT * FROM detail_pesanan WHERE pesanan_id = ? FOR UPDATE');
+            $lineStmt->execute([$id]);
+            $newSubtotal = 0.0;
+            $updateLine = $pdo->prepare('UPDATE detail_pesanan SET harga = ?, subtotal = ?, harga_katalog = COALESCE(harga_katalog, ?) WHERE id = ?');
+            foreach ($lineStmt->fetchAll() as $line) {
+                $input = parse_rupiah_input($_POST['harga'][$line['id']] ?? '');
+                if ($input === null || $input < 0) {
+                    throw new DomainException('Harga untuk "' . $line['nama_produk'] . '" tidak valid.');
+                }
+                $lineSubtotal = round($input * (int) $line['qty'], 2);
+                $updateLine->execute([$input, $lineSubtotal, (float) $line['harga'], (int) $line['id']]);
+                $newSubtotal += $lineSubtotal;
+            }
+            $newShipping = parse_rupiah_input($_POST['shipping_cost'] ?? '0') ?? 0.0;
+            $newDiscount = parse_rupiah_input($_POST['discount'] ?? '0') ?? 0.0;
+            $newTotal = max(0.0, round($newSubtotal + $newShipping - $newDiscount, 2));
+            $pdo->prepare('UPDATE pesanan SET subtotal = ?, shipping_cost = ?, discount = ?, total = ?, price_confirmed_at = NOW(), updated_at = NOW() WHERE id = ?')
+                ->execute([$newSubtotal, $newShipping, $newDiscount, $newTotal, $id]);
+            log_admin_action($pdo, 'order_price_update', 'order', $id, ['subtotal' => $newSubtotal, 'shipping' => $newShipping, 'discount' => $newDiscount, 'total' => $newTotal]);
+            $pdo->commit();
+            redirect('admin/detail-pesanan.php?id=' . $id, 'Harga akhir disimpan. Teks konfirmasi sudah diperbarui.', 'success');
+        }
+
         throw new DomainException('Aksi tidak dikenal.');
     } catch (DomainException $e) {
         if ($pdo->inTransaction()) {
@@ -145,6 +173,12 @@ $stmt = $pdo->prepare('SELECT h.*, u.nama_lengkap AS admin_name FROM order_statu
 $stmt->execute([$id]);
 $history = $stmt->fetchAll();
 
+$confirmText = order_confirmation_text($pdo, $order, $items);
+$qrisFile = qris_image_file($pdo);
+$priceLocked = $order['status'] === 'dibatalkan' || $order['payment_status'] === 'dibayar';
+$waTarget = phone_to_wa((string) (trim((string) ($order['penerima_telepon'] ?? '')) ?: $order['telepon']));
+$customerWa = phone_to_wa((string) $order['telepon']);
+
 $nextStatuses = [];
 foreach (order_status_labels() as $key => $label) {
     if (order_transition_allowed($order['status'], $key)) {
@@ -167,9 +201,9 @@ include __DIR__ . '/includes/admin_header.php';
 
 <div class="admin-page-head">
     <div>
-        <a class="admin-back" href="<?= e(site_url('admin/pesanan.php')) ?>">← Kembali ke daftar pesanan</a>
+        <a class="admin-back" href="<?= e(site_url('admin/pesanan.php')) ?>" data-back-to-list="pesanan.php">← Kembali ke daftar pesanan</a>
         <h2><?= e($order['order_number']) ?></h2>
-        <p class="admin-muted">Dibuat <?= e(format_date($order['created_at'], 'd M Y H:i')) ?> · <?= e($order['metode_bayar'] === 'cod' ? 'Bayar di tempat' : 'Transfer bank manual') ?></p>
+        <p class="admin-muted">Dibuat <?= e(format_date($order['created_at'], 'd M Y H:i')) ?> · <?= e($order['metode_bayar'] === 'cod' ? 'Bayar di tempat' : 'QRIS') ?></p>
     </div>
     <div class="admin-order-badges">
         <span class="<?= e(badge_class($order['status'])) ?>"><?= e(order_status_label($order['status'])) ?></span>
@@ -180,44 +214,97 @@ include __DIR__ . '/includes/admin_header.php';
 <div class="admin-order-layout">
     <div class="admin-order-main">
         <section class="admin-card">
-            <div class="admin-card-head"><h3>Item pesanan</h3><span class="admin-table-sub"><?= count($items) ?> item</span></div>
-            <div class="admin-table-wrap">
-                <table class="admin-table">
-                    <thead><tr><th>Produk</th><th>Harga</th><th>Qty</th><th>Subtotal</th></tr></thead>
-                    <tbody>
-                        <?php foreach ($items as $item): ?>
-                        <tr>
-                            <td>
-                                <div class="admin-product-cell">
-                                    <img src="<?= e(product_image_url($item['gambar_produk'])) ?>" alt="" width="40" height="50" loading="lazy">
-                                    <div>
-                                        <span class="admin-table-title"><?= e($item['nama_produk']) ?></span>
-                                        <?php if ($item['produk_id']): ?><a class="admin-table-sub" href="<?= e(site_url('admin/produk-edit.php?id=' . (int) $item['produk_id'])) ?>">Kelola produk</a><?php else: ?><span class="admin-table-sub">Produk diarsipkan</span><?php endif; ?>
-                                    </div>
-                                </div>
-                            </td>
-                            <td class="admin-money"><?= e(formatRupiah($item['harga'])) ?></td>
-                            <td><?= (int) $item['qty'] ?></td>
-                            <td class="admin-money"><?= e(formatRupiah($item['subtotal'])) ?></td>
-                        </tr>
-                        <?php endforeach; ?>
-                    </tbody>
-                </table>
+            <div class="admin-card-head">
+                <h3>Item &amp; harga akhir</h3>
+                <span class="admin-table-sub"><?= count($items) ?> item<?= !empty($order['price_confirmed_at']) ? ' · harga akhir dikonfirmasi ' . e(format_date($order['price_confirmed_at'], 'd M H:i')) : '' ?></span>
             </div>
-            <dl class="admin-totals">
-                <div><dt>Subtotal</dt><dd><?= e(formatRupiah($order['subtotal'])) ?></dd></div>
-                <div><dt>Ongkos kirim</dt><dd><?= (float) $order['shipping_cost'] > 0 ? e(formatRupiah($order['shipping_cost'])) : 'Belum dibebankan' ?></dd></div>
-                <?php if ((float) $order['discount'] > 0): ?><div><dt>Diskon</dt><dd>-<?= e(formatRupiah($order['discount'])) ?></dd></div><?php endif; ?>
-                <div class="is-total"><dt>Total</dt><dd><?= e(formatRupiah($order['total'])) ?></dd></div>
-            </dl>
+            <form method="post" action="<?= e(site_url('admin/detail-pesanan.php?id=' . (int) $order['id'])) ?>" class="admin-price-form">
+                <?= csrfField() ?>
+                <input type="hidden" name="action" value="update_prices">
+                <div class="admin-table-wrap">
+                    <table class="admin-table admin-table-stack">
+                        <thead><tr><th>Produk</th><th>Harga satuan (final)</th><th>Qty</th><th>Subtotal</th></tr></thead>
+                        <tbody>
+                            <?php foreach ($items as $item): ?>
+                            <tr>
+                                <td data-label="Produk">
+                                    <div class="admin-product-cell">
+                                        <img src="<?= e(product_image_url($item['gambar_produk'])) ?>" alt="" width="40" height="50" loading="lazy">
+                                        <div>
+                                            <span class="admin-table-title"><?= e($item['nama_produk']) ?></span>
+                                            <?php if ($item['produk_id']): ?><a class="admin-table-sub" href="<?= e(site_url('admin/produk-edit.php?id=' . (int) $item['produk_id'])) ?>">Kelola produk</a><?php endif; ?>
+                                        </div>
+                                    </div>
+                                </td>
+                                <td data-label="Harga satuan">
+                                    <input class="admin-price-input" type="text" inputmode="numeric" name="harga[<?= (int) $item['id'] ?>]" value="<?= e(number_format((float) $item['harga'], 0, ',', '.')) ?>" <?= $priceLocked ? 'readonly' : '' ?> aria-label="Harga satuan <?= e($item['nama_produk']) ?>">
+                                    <?php if (!empty($item['harga_katalog']) && abs((float) $item['harga_katalog'] - (float) $item['harga']) > 0.009): ?>
+                                        <small class="admin-table-sub">Harga katalog: <?= e(formatRupiah($item['harga_katalog'])) ?></small>
+                                    <?php endif; ?>
+                                </td>
+                                <td data-label="Qty"><?= (int) $item['qty'] ?></td>
+                                <td data-label="Subtotal" class="admin-money"><?= e(formatRupiah($item['subtotal'])) ?></td>
+                            </tr>
+                            <?php endforeach; ?>
+                        </tbody>
+                    </table>
+                </div>
+                <div class="admin-price-extra">
+                    <label>Ongkos kirim (Rp)
+                        <input class="admin-price-input" type="text" inputmode="numeric" name="shipping_cost" value="<?= e(number_format((float) $order['shipping_cost'], 0, ',', '.')) ?>" <?= $priceLocked ? 'readonly' : '' ?>>
+                    </label>
+                    <label>Potongan (Rp)
+                        <input class="admin-price-input" type="text" inputmode="numeric" name="discount" value="<?= e(number_format((float) $order['discount'], 0, ',', '.')) ?>" <?= $priceLocked ? 'readonly' : '' ?>>
+                    </label>
+                </div>
+                <dl class="admin-totals">
+                    <div><dt>Subtotal</dt><dd><?= e(formatRupiah($order['subtotal'])) ?></dd></div>
+                    <div><dt>Ongkos kirim</dt><dd><?= (float) $order['shipping_cost'] > 0 ? e(formatRupiah($order['shipping_cost'])) : 'Belum dibebankan' ?></dd></div>
+                    <?php if ((float) $order['discount'] > 0): ?><div><dt>Potongan</dt><dd>-<?= e(formatRupiah($order['discount'])) ?></dd></div><?php endif; ?>
+                    <div class="is-total"><dt>Total</dt><dd><?= e(formatRupiah($order['total'])) ?></dd></div>
+                </dl>
+                <?php if (!$priceLocked): ?>
+                <div class="admin-price-actions">
+                    <button class="btn btn-primary" type="submit">Simpan harga akhir</button>
+                    <small class="admin-muted">Boleh ketik 50000, 50rb, atau 50k. Untuk produk "mulai dari", isi harga pastinya di sini. Teks konfirmasi di bawah ikut diperbarui.</small>
+                </div>
+                <?php else: ?>
+                <p class="admin-hint">Harga dikunci karena pesanan sudah dibayar atau dibatalkan.</p>
+                <?php endif; ?>
+            </form>
+        </section>
+
+        <section class="admin-card" id="konfirmasi">
+            <div class="admin-card-head"><h3>Teks konfirmasi ke pelanggan</h3><span class="admin-table-sub">Siap disalin, bisa diedit dulu</span></div>
+            <div class="admin-confirm" data-confirm-box data-wa="<?= e($waTarget ?: $customerWa) ?>" data-qris="<?= $qrisFile !== '' ? e(upload_url($qrisFile)) : '' ?>">
+                <textarea class="admin-confirm-text" rows="16" data-confirm-text spellcheck="false"><?= e($confirmText) ?></textarea>
+                <div class="admin-confirm-actions">
+                    <button class="btn btn-primary" type="button" data-copy-text>Salin teks</button>
+                    <?php if ($qrisFile !== ''): ?>
+                    <button class="btn btn-outline" type="button" data-copy-both>Salin teks + QRIS</button>
+                    <button class="btn btn-outline" type="button" data-copy-qris>Salin gambar QRIS</button>
+                    <a class="btn btn-ghost" href="<?= e(upload_url($qrisFile)) ?>" download="qris.png">Unduh QRIS</a>
+                    <?php endif; ?>
+                    <button class="btn btn-ghost" type="button" data-open-wa>Buka WhatsApp pelanggan</button>
+                </div>
+                <p class="admin-confirm-status" data-confirm-status role="status" aria-live="polite"></p>
+                <?php if ($qrisFile !== ''): ?>
+                    <div class="admin-qris-preview"><img src="<?= e(upload_url($qrisFile)) ?>" alt="QRIS pembayaran" width="120" height="120"><span class="admin-muted">QRIS yang dikirim ke pelanggan. <a class="admin-link" href="<?= e(site_url('admin/qris.php')) ?>">Ganti</a></span></div>
+                <?php else: ?>
+                    <p class="admin-hint">Gambar QRIS belum diunggah. <a class="admin-link" href="<?= e(site_url('admin/qris.php')) ?>">Unggah QRIS</a> agar bisa disalin bersama teks.</p>
+                <?php endif; ?>
+                <p class="admin-hint">Tips: klik <strong>Buka WhatsApp pelanggan</strong> (teks sudah terisi), lalu tempel QRIS dari tombol <strong>Salin gambar QRIS</strong>. Tombol "Salin teks + QRIS" menyalin keduanya sekaligus; sebagian aplikasi hanya menempel gambarnya, jika begitu tempel teks lewat <strong>Salin teks</strong>.</p>
+            </div>
         </section>
 
         <section class="admin-card">
-            <div class="admin-card-head"><h3>Data pelanggan & pengiriman</h3></div>
+            <div class="admin-card-head"><h3>Data pemesan & penerima</h3></div>
             <div class="admin-detail-grid">
                 <dl class="admin-detail-list">
-                    <div><dt>Nama</dt><dd><?= e($order['nama']) ?></dd></div>
-                    <div><dt>Telepon</dt><dd><a href="tel:<?= e($order['telepon']) ?>"><?= e($order['telepon']) ?></a></dd></div>
+                    <div><dt>Nama pemesan</dt><dd><?= e($order['nama']) ?></dd></div>
+                    <div><dt>Telepon pemesan</dt><dd><a href="tel:<?= e($order['telepon']) ?>"><?= e($order['telepon']) ?></a></dd></div>
+                    <div><dt>Nama penerima</dt><dd><?= e(trim((string) ($order['penerima_nama'] ?? '')) ?: $order['nama']) ?></dd></div>
+                    <div><dt>No HP penerima</dt><dd><?= e(trim((string) ($order['penerima_telepon'] ?? '')) ?: $order['telepon']) ?></dd></div>
                     <div><dt>Email</dt><dd><a href="mailto:<?= e($order['email']) ?>"><?= e($order['email']) ?></a></dd></div>
                     <div><dt>Alamat</dt><dd><?= nl2br(e($order['alamat'])) ?></dd></div>
                 </dl>
@@ -309,4 +396,5 @@ include __DIR__ . '/includes/admin_header.php';
     </aside>
 </div>
 
+<script src="<?= e(asset_url('order-confirm.js')) ?>?v=1" defer></script>
 <?php include __DIR__ . '/includes/admin_footer.php'; ?>

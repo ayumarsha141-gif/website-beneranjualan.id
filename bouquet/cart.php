@@ -53,7 +53,8 @@ include __DIR__ . '/includes/header.php';
                         <p class="cart-item-category"><?= e($p['kategori']) ?></p>
                         <h2 class="cart-item-name"><a href="<?= e(site_url('produk.php?id=' . (int) $p['id'])) ?>"><?= e($p['nama']) ?></a></h2>
                         <p class="cart-item-unit"><?= e(formatRupiah($p['harga'])) ?> / unit</p>
-                        <p class="cart-item-stock">Stok tersedia: <?= (int) $p['stok'] ?></p>
+                        <p class="cart-item-stock"><?= product_made_to_order($p) ? 'Dibuat sesuai pesanan' : 'Stok tersedia: ' . (int) $p['stok'] ?></p>
+                        <?php if ((string) ($p['pricing_mode'] ?? 'fixed') === 'from'): ?><p class="cart-item-stock">Harga final dikonfirmasi admin.</p><?php endif; ?>
                     </div>
                     <div class="cart-item-controls">
                         <form action="<?= e(site_url('cart_update.php')) ?>" method="post" class="cart-qty-form" data-cart-form>
@@ -63,7 +64,7 @@ include __DIR__ . '/includes/header.php';
                                 <button class="qty-btn" type="submit" name="action" value="minus" aria-label="Kurangi jumlah <?= e($p['nama']) ?>">
                                     <svg class="icon" aria-hidden="true"><use href="#i-minus"></use></svg>
                                 </button>
-                                <input class="qty-input" type="number" name="qty" value="<?= (int) $item['qty'] ?>" min="1" max="<?= (int) $p['stok'] ?>" aria-label="Jumlah <?= e($p['nama']) ?>" data-qty-input>
+                                <input class="qty-input" type="number" name="qty" value="<?= (int) $item['qty'] ?>" min="1" max="<?= product_made_to_order($p) ? CART_MTO_MAX_QTY : (int) $p['stok'] ?>" aria-label="Jumlah <?= e($p['nama']) ?>" data-qty-input>
                                 <button class="qty-btn" type="submit" name="action" value="plus" aria-label="Tambah jumlah <?= e($p['nama']) ?>">
                                     <svg class="icon" aria-hidden="true"><use href="#i-plus"></use></svg>
                                 </button>

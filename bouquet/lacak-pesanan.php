@@ -74,6 +74,17 @@ include __DIR__ . '/includes/header.php';
                 </div>
             </form>
             <p class="summary-note">Tautan halaman pesanan yang Anda terima setelah checkout juga dapat dibuka langsung tanpa mengisi formulir ini.</p>
+            <?php
+            $forgotWa = whatsapp_url($pdo, 'Halo, saya lupa nomor pesanan saya. Nama pemesan: ... ; email/telepon saat checkout: ... ; perkiraan tanggal pesan: ... Mohon dibantu dicek.');
+            ?>
+            <div class="summary-note" style="margin-top:18px">
+                <strong>Lupa nomor pesanan?</strong>
+                Hubungi admin dan sebutkan nama pemesan, email atau telepon saat checkout, serta perkiraan tanggal pesan.
+                Admin dapat mencari pesanan Anda dari data tersebut.
+                <?php if ($forgotWa !== ''): ?>
+                    <p style="margin:10px 0 0"><a class="btn btn-outline" href="<?= e($forgotWa) ?>" target="_blank" rel="noopener noreferrer">Tanya admin via WhatsApp</a></p>
+                <?php endif; ?>
+            </div>
         </div>
     </div>
 </section>

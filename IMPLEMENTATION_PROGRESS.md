@@ -1,5 +1,51 @@
 # Implementation progress
 
+## V3.3 → V6 execution — 2026-11-10
+
+### Phase 0 — audit and backup
+
+- [x] Reviewed repository status before changes; preserved existing local UI edits and did not reset/checkout/push.
+- [x] Read `README.md`, `desain.md`, audit/test/progress reports, current schema/migrations, checkout, catalog, customer order, admin orders/dashboard/settings/category, and shared JS/CSS.
+- [x] Created valid `mysqldump --single-transaction --routines --triggers --hex-blob --no-tablespaces` backup at `backups/phase0/beneranjualan-before-v3-20261110-095855.sql` (ignored by git, outside public root). First dump attempt lacked PROCESS permission and was discarded; the final dump succeeded.
+- [x] Created a second valid pre-index migration backup at `backups/phase0/beneranjualan-before-v3-indexes-20261110-111125.sql`.
+- [x] Created a third valid pre-customization migration backup under `backups/phase0/` before applying migration 005.
+- [x] Created pre-V4 and pre-V5/V6 database dumps before migrations 006–008.
+- [x] Created `backups/phase0/beneranjualan-before-v4-quote-to-order-20261110-142114.sql` before migration 009.
+- [x] Database baseline before migration: 2 users, 19 categories, 90 products (72 active real catalog products), 0 orders, 0 order lines/history/stock movement rows. Existing migrations 001 and 002 were applied.
+- [x] Added requirements traceability in `REQUIREMENTS.md`; identifies omitted gateway credentials/configuration and all incomplete criteria.
+
+### Completed in this work period
+
+- [x] Applied additive migrations 003–009. In addition to V3 operations, they add 3D builder component/preset/configuration and quote-to-order snapshots, owner-curated recommendation traits, and manual subscription plan/cycle records. No defaults seed fictional products, components, traits, plans, or prices. No pre-existing product/user/order row was deleted or rewritten.
+- [x] Added admin weekly slot/capacity and closure management (`admin/pengiriman.php`), timezone/minimum lead configuration, public slot-availability endpoint, and transaction-time capacity recheck after locking the recurring slot row.
+- [x] Checkout now accepts recipient name/phone, configured delivery slot, greeting card (200-char server/client limit, counter and escaped text preview), and optional saving of recipient address for authenticated customers. Receipt, tracking details and admin order detail show recipient/greeting information.
+- [x] Added persisted `sedang_dirangkai` and `buket_selesai` fulfillment transitions; payment remains distinct and pending until existing manual admin verification.
+- [x] Added admin-only 25-second new-order polling endpoint, notification toast, badge update, and opt-in sound control.
+- [x] Added wrapping/ribbon option management, optional 2D color preview, server-side option/type/active validation and per-order price calculation, plus order/receipt/admin snapshots. No option is seeded; owner must configure real choices.
+- [x] Additional mobile adjustments: catalog filters collapse at <=760px, catalog layout minimum width fixed, pagination wraps; pinned story uses actual space below header and mobile scene controls no longer conflict with fixed CTAs.
+- [x] Added homepage price-range links using quantile thresholds computed from active non-demo catalog prices; no hard-coded price bands or prices are introduced. Migration 004 adds query indexes for status/category/price and newest-product access.
+- [x] Expanded read-only regression suite to **60 assertions** across the additive schemas and existing business rules.
+- [x] Tested two independent concurrent transactions against one date/slot/capacity unit; the serialized current-read check accepted exactly one and rejected one. Temporary order and slot were removed.
+- [x] Tested admin notification endpoint bootstrapping, newly inserted order event response, and unauthenticated 403. Temporary notification order was removed.
+- [x] Added admin material inventory creation/adjustment, movement history, underflow rejection, and dashboard low-stock count/link; HTTP E2E tested opening balance 5.5, rejected -6 adjustment, accepted -1.5 adjustment, and two movement records. All QA material/audit/movement rows were cleaned.
+- [x] V3.3 mobile QA: approved desktop homepage baseline preserved; mobile scene framing increased, six-scene scroll length shortened, headings/shortcut/safe-area refined, and 320×568 scene-two overlap fixed. Before/after screenshots are in `visual-evidence/v3.3-mobile/`; no overflow at 10 target viewport sizes.
+- [x] V4 builder: admin-configured product presets/components and compatibility, procedural Three.js instanced meshes, isolated preview-only mode, and mobile-specific toolbar/tabs/touch layout (<768px plus short landscape). Drag/pinch zoom, normal page scroll outside canvas, view/reset, and WebGL fallback are active. Fixed-price stock-backed configurations enter cart; checkout recalculates prices and deducts product/material stock with an order snapshot. Quote conversion/cancellation and fixed-cart checkout E2E passed. Production has no commercial presets/components configured.
+- [x] V5 manual recommendation: actual catalog/category/budget and owner-curated traits; missing mood tags are explained. Camera access is not requested and no AI model is claimed. Temporary tag/filter E2E passed; no production traits are configured.
+- [x] V6 subscriptions: admin plans require fixed-stock products; customer subscribe/pause/resume/cancel, recurring slot reservations and idempotent CLI generator create orders pending manual payment. HTTP enrollment and two scheduler runs created exactly one order; stock changed once; all QA rows were cleaned.
+
+### Incomplete / blockers — do not present as production-ready
+
+- [ ] **US-04 payment gateway/QRIS:** migration groundwork only. No merchant account, provider choice, API/webhook credentials, or callback URL supplied. Gateway is disabled, no QR is generated, and no automatic status changes occur. Need provider choice and sandbox credentials before implementing and verifying provider-specific signature/idempotency.
+- [ ] **US-02 operations:** slot/holiday UI is implemented, but no real slots/holidays, owner timezone confirmation, or capacity values are configured. Orders use the scheduled date/slot when active slots exist; when none exist, legacy date/time remains a request for admin confirmation. Configure actual operations before accepting timed delivery commitments.
+- [ ] **US-05 wrapping/ribbon:** checkout/admin implementation and server-side fee calculation are present; actual store choices/prices are not configured. Fee is per order and must be confirmed by owner before enabling options.
+- [ ] **US-06 tracking:** existing owner-token/customer order views and history work; status transitions add bouquet milestones, but a dedicated milestone-oriented customer timeline/accessibility review is still needed.
+- [x] **US-09 notification event:** authenticated headless Edge test showed the toast and badge update from a temporary database order; temporary order removed. [ ] Physical admin sound/browser-policy and live multi-admin tests remain. Polling is not push and requires an open, online admin browser.
+- [ ] **US-10 materials:** admin material CRUD, movements, low-stock filter/dashboard count, nonnegative locking adjustments are implemented. No bouquet-to-material composition/BOM mapping or automatic raw material deduction exists; SKU availability is not tied to flower inventory.
+- [ ] **Returning customer:** checkout prefills profile, selects/saves owner-bound addresses, and order detail supports quick reorder of current purchasable stock. Quick-reorder HTTP E2E passed with a temporary customer-linked order; saved-address ownership/reuse privacy test remains pending.
+- [ ] **NFR-01 performance:** final throttled Chromium catalog samples recorded 360px cold/reload LCP 1.60/1.34s, FCP 1.33/1.10s, CLS0, ~447KB; desktop 1440px cold LCP352ms, CLS0.0007, ~533KB. TBT was not measured in the final sample. Not Lighthouse, physical devices, or deployed hosting; cache hit remains unverified.
+- [ ] **US-07/08:** dedicated add-on picker and wishlist not implemented.
+- [ ] Roadmap authorization V4–V6 has been recorded in `PRODUCT_ROADMAP.md`. V4 still needs fixed-price custom-config integration into cart; V5 remains manual/recommendation-tag based until a validated local model/privacy review exists; V6 requires owner plans/products/slots and production cron monitoring. Autodebit remains deferred.
+
 ## Audit dan perlindungan
 
 - Aplikasi canonical yang diperiksa: `bouquet/` (PHP server-rendered, PDO/MySQL, vanilla JS/CSS); bukan proyek baru.
