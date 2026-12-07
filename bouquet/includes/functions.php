@@ -553,26 +553,14 @@ function badge_class(string $status): string
 
 function order_transition_allowed(string $from, string $to): bool
 {
-    $map = [
-        'baru' => ['diproses', 'dibatalkan'],
-        'diproses' => ['siap_dikirim', 'dibatalkan'],
-        'siap_dikirim' => ['dikirim', 'dibatalkan'],
-        'dikirim' => ['selesai'],
-        'selesai' => [],
-        'dibatalkan' => [],
-    ];
-    return in_array($to, $map[$from] ?? [], true);
+    $labels = order_status_labels();
+    return $from !== $to && isset($labels[$from], $labels[$to]);
 }
 
 function payment_transition_allowed(string $from, string $to): bool
 {
-    $map = [
-        'menunggu_pembayaran' => ['dibayar', 'dibatalkan'],
-        'dibayar' => ['refund'],
-        'dibatalkan' => [],
-        'refund' => [],
-    ];
-    return in_array($to, $map[$from] ?? [], true);
+    $labels = payment_status_labels();
+    return $from !== $to && isset($labels[$from], $labels[$to]);
 }
 
 function generate_order_number(PDO $pdo): string

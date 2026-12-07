@@ -61,6 +61,32 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     ]);
                 }
                 $pdo->prepare('UPDATE pesanan SET stock_restored_at = NOW() WHERE id = ?')->execute([$id]);
+            } elseif ($current['status'] === 'dibatalkan' && $newStatus !== 'dibatalkan' && !empty($current['stock_restored_at'])) {
+                // Pesanan yang sempat dibatalkan diaktifkan lagi: kurangi stok yang sebelumnya dikembalikan.
+                $detailStmt = $pdo->prepare('SELECT produk_id, qty FROM detail_pesanan WHERE pesanan_id = ?');
+                $detailStmt->execute([$id]);
+                $deductStmt = $pdo->prepare('UPDATE produk SET stok = GREATEST(0, stok - ?) WHERE id = ?');
+                $movement = $pdo->prepare(
+                    'INSERT INTO stock_movements (produk_id, qty_change, movement_type, reference_type, reference_id, note, created_by, created_at)
+                     VALUES (?, ?, ?, ?, ?, ?, ?, NOW())'
+                );
+                foreach ($detailStmt->fetchAll() as $line) {
+                    if ($line['produk_id'] === null) {
+                        continue;
+                    }
+                    $qty = (int) $line['qty'];
+                    $deductStmt->execute([$qty, (int) $line['produk_id']]);
+                    $movement->execute([
+                        (int) $line['produk_id'],
+                        -$qty,
+                        'reopen_deduct',
+                        'order',
+                        $id,
+                        'Aktifkan kembali pesanan ' . $current['order_number'],
+                        $adminId,
+                    ]);
+                }
+                $pdo->prepare('UPDATE pesanan SET stock_restored_at = NULL WHERE id = ?')->execute([$id]);
             }
 
             if ($newStatus === 'dibatalkan' && $current['payment_status'] === 'menunggu_pembayaran') {
@@ -87,6 +113,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if ($newPayment === 'dibayar') {
                 $pdo->prepare('UPDATE pesanan SET payment_status = ?, payment_confirmed_at = NOW(), payment_confirmed_by = ?, updated_at = NOW() WHERE id = ?')
                     ->execute([$newPayment, $adminId, $id]);
+            } elseif ($newPayment === 'menunggu_pembayaran') {
+                $pdo->prepare('UPDATE pesanan SET payment_status = ?, payment_confirmed_at = NULL, payment_confirmed_by = NULL, updated_at = NOW() WHERE id = ?')
+                    ->execute([$newPayment, $id]);
             } else {
                 $pdo->prepare('UPDATE pesanan SET payment_status = ?, updated_at = NOW() WHERE id = ?')
                     ->execute([$newPayment, $id]);
@@ -360,7 +389,7 @@ include __DIR__ . '/includes/admin_header.php';
             <form method="post" class="admin-form-stack" data-confirm-form="Perubahan status akan dicatat di riwayat pesanan.">
                 <?= csrfField() ?>
                 <input type="hidden" name="action" value="update_status">
-                <label>Status berikutnya
+                <label>Ubah status pesanan (saat ini: <?= e(order_status_label($order['status'])) ?>)
                     <select name="status" required>
                         <?php foreach ($nextStatuses as $key => $label): ?><option value="<?= e($key) ?>"><?= e($label) ?></option><?php endforeach; ?>
                     </select>
@@ -370,7 +399,7 @@ include __DIR__ . '/includes/admin_header.php';
             <?php else: ?>
                 <p class="admin-muted">Tidak ada transisi status yang tersedia untuk status saat ini.</p>
             <?php endif; ?>
-            <p class="admin-hint">Pembatalan akan mengembalikan stok satu kali dan mencatat pergerakan stok.</p>
+            <p class="admin-hint">Admin dapat memajukan atau mengembalikan ke status sebelumnya. Pembatalan mengembalikan stok, dan jika diaktifkan lagi stok otomatis disesuaikan.</p>
         </section>
 
         <section class="admin-card">
@@ -379,7 +408,7 @@ include __DIR__ . '/includes/admin_header.php';
             <form method="post" class="admin-form-stack" data-confirm-form="Pastikan pembayaran benar-benar sudah diterima sebelum memverifikasi.">
                 <?= csrfField() ?>
                 <input type="hidden" name="action" value="update_payment">
-                <label>Status pembayaran
+                <label>Ubah status pembayaran (saat ini: <?= e(payment_status_label($order['payment_status'])) ?>)
                     <select name="payment_status" required>
                         <?php foreach ($nextPayments as $key => $label): ?><option value="<?= e($key) ?>"><?= e($label) ?></option><?php endforeach; ?>
                     </select>

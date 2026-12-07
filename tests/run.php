@@ -41,10 +41,13 @@ $assert(product_size_label(['panjang_cm' => 30, 'lebar_cm' => 20, 'tinggi_cm' =>
 
 $assert(order_transition_allowed('baru', 'diproses'), 'new order can be processed');
 $assert(order_transition_allowed('diproses', 'dibatalkan'), 'unpaid in-process order can be cancelled');
-$assert(!order_transition_allowed('selesai', 'dibatalkan'), 'completed order cannot be cancelled');
+$assert(order_transition_allowed('selesai', 'diproses'), 'completed order can be reverted by admin');
+$assert(!order_transition_allowed('diproses', 'diproses'), 'order cannot transition to same status');
+$assert(!order_transition_allowed('diproses', 'tidak_valid'), 'invalid order status rejected');
 $assert(payment_transition_allowed('menunggu_pembayaran', 'dibayar'), 'pending payment can be verified');
+$assert(payment_transition_allowed('dibayar', 'menunggu_pembayaran'), 'payment status can be reverted by admin');
 $assert(payment_transition_allowed('dibayar', 'refund'), 'verified payment can be refunded');
-$assert(!payment_transition_allowed('dibatalkan', 'dibayar'), 'cancelled payment cannot be marked paid');
+$assert(!payment_transition_allowed('dibayar', 'dibayar'), 'payment cannot transition to same status');
 
 $page = paginate(25, 12, 2);
 $assert($page['page'] === 2 && $page['pages'] === 3 && $page['offset'] === 12, 'pagination calculation');
