@@ -174,6 +174,7 @@ $stmt->execute([$id]);
 $history = $stmt->fetchAll();
 
 $confirmText = order_confirmation_text($pdo, $order, $items);
+$courierText = order_courier_text($order, $items);
 $qrisFile = qris_image_file($pdo);
 $priceLocked = $order['status'] === 'dibatalkan' || $order['payment_status'] === 'dibayar';
 $waTarget = phone_to_wa((string) (trim((string) ($order['penerima_telepon'] ?? '')) ?: $order['telepon']));
@@ -297,6 +298,18 @@ include __DIR__ . '/includes/admin_header.php';
             </div>
         </section>
 
+        <section class="admin-card" id="kurir">
+            <div class="admin-card-head"><h3>Teks pemesanan ke Joki Kurir</h3><span class="admin-table-sub">Otomatis terisi dari data pembeli, bisa diedit dulu</span></div>
+            <div class="admin-confirm" data-confirm-box data-copy-label="Teks untuk Joki Kurir tersalin.">
+                <textarea class="admin-confirm-text" rows="16" data-confirm-text spellcheck="false"><?= e($courierText) ?></textarea>
+                <div class="admin-confirm-actions">
+                    <button class="btn btn-primary" type="button" data-copy-text>Salin teks untuk Joki Kurir</button>
+                </div>
+                <p class="admin-confirm-status" data-confirm-status role="status" aria-live="polite"></p>
+                <p class="admin-hint">Total belanja, nama penerima, alamat, dan nomor HP terisi otomatis dari pesanan ini. Kamu tetap bisa mengubah detail (mis. Cash/TF atau catatan tambahan) langsung di kotak teks sebelum menyalin.</p>
+            </div>
+        </section>
+
         <section class="admin-card">
             <div class="admin-card-head"><h3>Data pemesan & penerima</h3></div>
             <div class="admin-detail-grid">
@@ -396,5 +409,5 @@ include __DIR__ . '/includes/admin_header.php';
     </aside>
 </div>
 
-<script src="<?= e(asset_url('order-confirm.js')) ?>?v=1" defer></script>
+<script src="<?= e(asset_url('order-confirm.js')) ?>?v=20261207-v2" defer></script>
 <?php include __DIR__ . '/includes/admin_footer.php'; ?>

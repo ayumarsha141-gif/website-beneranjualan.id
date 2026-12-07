@@ -99,7 +99,7 @@ $show_demo_notice = demo_products_exist($pdo);
 
 <div class="toast-region" id="toastRegion" role="status" aria-live="polite"></div>
 
-<script src="<?= e(asset_url('main.js')) ?>?v=20261203-v4" defer></script>
+<script src="<?= e(asset_url('main.js')) ?>?v=20261207-v5" defer></script>
 <script src="<?= e(asset_url('theme-bouqetwe.js')) ?>?v=20261207-v10" defer></script>
 <script src="<?= e(asset_url('list-memory.js')) ?>?v=1" defer></script>
 <?php if (!empty($load_world)): ?><script type="module" src="<?= e(asset_url('florist-world.js')) ?>?v=20261108-anchor"></script><?php endif; ?>

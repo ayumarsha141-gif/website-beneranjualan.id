@@ -236,7 +236,13 @@ function order_confirmation_text(PDO $pdo, array $order, array $items): string
         $lines[] = '⏰ Jam : ' . $order['delivery_time'];
     }
     if (!empty($order['catatan'])) {
-        $lines[] = '📝 Catatan / pesan kartu : ' . preg_replace('/\s*\R\s*/u', ' ', trim((string) $order['catatan']));
+        $noteText = trim((string) $order['catatan']);
+        if (str_contains($noteText, "\n")) {
+            $lines[] = '📝 Catatan / pesan kartu :';
+            $lines[] = $noteText;
+        } else {
+            $lines[] = '📝 Catatan / pesan kartu : ' . $noteText;
+        }
     }
     $lines[] = '';
     $lines[] = '💳 Pembayaran';
@@ -247,6 +253,39 @@ function order_confirmation_text(PDO $pdo, array $order, array $items): string
     }
     $lines[] = '';
     $lines[] = 'Kalau semua data di atas sudah benar, balas "Sudah benar" ya kak. Kalau ada yang perlu diubah (nama penerima, alamat, jadwal), kabari kami sebelum melakukan pembayaran. Terima kasih 🌷';
+    return implode("\n", $lines);
+}
+
+/** Teks format pemesanan siap salin untuk Joki Jasa Kurir (bisa diedit admin). */
+function order_courier_text(array $order, array $items = []): string
+{
+    $penerima = trim((string) ($order['penerima_nama'] ?? '')) ?: trim((string) ($order['nama'] ?? ''));
+    $hp = trim((string) ($order['penerima_telepon'] ?? '')) ?: trim((string) ($order['telepon'] ?? ''));
+    $alamat = preg_replace('/\s*\R\s*/u', ', ', trim((string) ($order['alamat'] ?? '')));
+    $total = formatRupiah((float) ($order['total'] ?? 0));
+
+    $lines = [
+        'Terimakasih sudah menghubungi JOKI JASA KURIR..',
+        '',
+        '✍🏻Format Pemesanan ',
+        'Nama Pengirim : beneranjualan.id',
+        '📌Alamat lengkap : Gedung D Arsitektur Fakultas Teknik Universitas Mataram',
+        'https://maps.app.goo.gl/HniCgXW56LEMau5y7?g_st=ic',
+        '📱No HP : 081949454862',
+        '🛍️Barang yg diantar/dipesan : bouquet bunga',
+        '',
+        '',
+        '💵Total belanja: ' . $total,
+        'Nama Penerima : ' . $penerima,
+        '📌Alamat lengkap : ' . $alamat,
+        '',
+        '📱 No HP  : ' . $hp,
+        '',
+        '',
+        '💳Cash/TF: cash',
+        '',
+        'Mohon di isi dengan jelas ya kak😊',
+    ];
     return implode("\n", $lines);
 }
 

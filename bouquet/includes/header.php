@@ -49,7 +49,7 @@ $occasion_links = occasion_nav_links($pdo);
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="<?= e(asset_url('styles.css')) ?>?v=20261108-pagination">
-    <link rel="stylesheet" href="<?= e(asset_url('theme-bouqetwe.css')) ?>?v=20261207-v7">
+    <link rel="stylesheet" href="<?= e(asset_url('theme-bouqetwe.css')) ?>?v=20261207-v8">
     <?php if (!empty($load_world)): ?><link rel="stylesheet" href="<?= e(asset_url('florist-world.css')) ?>?v=20261108-anchor"><?php endif; ?>
     <link rel="icon" href="<?= e(asset_url('images/favicon.png')) ?>" type="image/png">
 </head>

@@ -155,21 +155,21 @@ include __DIR__ . '/includes/header.php';
                 if ($sizeParts):
                 ?>
                 <section class="size-panel" aria-labelledby="sizeTitle">
-                    <h2 id="sizeTitle"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 17 17 3l4 4L7 21z"/><path d="m7 13 2 2M10 10l2 2M13 7l2 2"/></svg> Ukuran buket</h2>
+                    <h2 id="sizeTitle">Ukuran buket</h2>
                     <div class="size-panel-body">
                         <?php
                         $sgData = size_guide_data($pdo);
+                        $sgCount = count($sgData['tiers']);
                         $sgIdx = size_guide_match($sgData['tiers'], (float) ($product['tinggi_cm'] ?? 0));
+                        $sgFigureIdx = $sgIdx !== null ? $sgIdx : ($sgCount > 2 ? 1 : 0);
                         ?>
-                        <?php if ($sgIdx !== null): ?>
-                            <div class="size-mini">
-                                <?= size_guide_figure_svg($sgIdx, count($sgData['tiers']), 'sg-svg sg-mini') ?>
+                        <div class="size-mini">
+                            <?= size_guide_figure_svg($sgFigureIdx, $sgCount, 'sg-svg sg-mini') ?>
+                            <?php if ($sgIdx !== null): ?>
                                 <span class="size-mini-pill">Ukuran <?= e($sgData['tiers'][$sgIdx]['name']) ?></span>
-                                <span class="size-mini-note">pada model <?= e(format_cm((float) $sgData['model_cm'])) ?> cm</span>
-                            </div>
-                        <?php else: ?>
-                        <svg class="size-box-art" viewBox="0 0 96 96" fill="none" stroke="#315846" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><path d="M48 12 80 28v40L48 84 16 68V28z" fill="#e8efe5"/><path d="M16 28 48 44l32-16M48 44v40"/></svg>
-                        <?php endif; ?>
+                            <?php endif; ?>
+                            <span class="size-mini-note">pada model <?= e(format_cm((float) $sgData['model_cm'])) ?> cm</span>
+                        </div>
                         <div class="size-tiles">
                             <?php foreach ($sizeParts as $sizeLabel => $sizeValue): ?>
                                 <div class="size-tile"><strong><?= e(format_cm($sizeValue)) ?></strong><small>cm</small><span><?= e($sizeLabel) ?></span></div>

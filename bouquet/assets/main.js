@@ -192,7 +192,7 @@
         const summaryDetails = $('[data-checkout-summary]', form);
         if (steps.length < 2) return;
         let activeStep = 0;
-        const mobileSummary = window.matchMedia('(max-width: 760px)');
+        const compactSummary = window.matchMedia('(max-width: 960px)');
 
         const showStep = (next, moveFocus = true) => {
             activeStep = Math.max(0, Math.min(steps.length - 1, next));
@@ -207,7 +207,9 @@
                 else item.removeAttribute('aria-current');
             });
             if (submitButton) submitButton.disabled = activeStep !== steps.length - 1;
-            if (summaryDetails && mobileSummary.matches) summaryDetails.open = activeStep === steps.length - 1;
+            if (summaryDetails) {
+                summaryDetails.open = !compactSummary.matches || activeStep === steps.length - 1;
+            }
             if (moveFocus) {
                 const heading = $('h2', steps[activeStep]);
                 heading?.setAttribute('tabindex', '-1');
@@ -224,8 +226,8 @@
             showStep(activeStep + 1);
         }));
         $$('[data-checkout-back]', form).forEach((button) => button.addEventListener('click', () => showStep(activeStep - 1)));
-        mobileSummary.addEventListener?.('change', () => {
-            if (summaryDetails) summaryDetails.open = !mobileSummary.matches || activeStep === steps.length - 1;
+        compactSummary.addEventListener?.('change', () => {
+            if (summaryDetails) summaryDetails.open = !compactSummary.matches || activeStep === steps.length - 1;
         });
         showStep(0, false);
     });

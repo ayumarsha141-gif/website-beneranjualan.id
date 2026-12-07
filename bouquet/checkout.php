@@ -134,9 +134,17 @@ include __DIR__ . '/includes/header.php';
                         <h2 id="paymentTitle">Pesan personal & pembayaran</h2>
                     </div>
                     <div class="form-grid">
+                        <div class="field">
+                            <label for="card_to">Untuk (To) <small class="muted">(opsional)</small></label>
+                            <input id="card_to" type="text" name="card_to" maxlength="100" placeholder="Nama penerima ucapan (boleh dikosongkan)">
+                        </div>
+                        <div class="field">
+                            <label for="card_from">Dari (From) <small class="muted">(opsional)</small></label>
+                            <input id="card_from" type="text" name="card_from" maxlength="100" placeholder="Nama pengirim ucapan (boleh dikosongkan)">
+                        </div>
                         <div class="field field-full">
-                            <label for="catatan">Pesan kartu atau catatan untuk admin</label>
-                            <textarea id="catatan" name="catatan" rows="3" maxlength="1000" placeholder="Tuliskan pesan kartu atau instruksi yang ingin disampaikan."></textarea>
+                            <label for="catatan">Ucapan kartu atau catatan untuk admin <small class="muted">(opsional)</small></label>
+                            <textarea id="catatan" name="catatan" rows="3" maxlength="1000" placeholder="Tuliskan ucapan untuk kartu atau instruksi tambahan yang ingin disampaikan ke admin."></textarea>
                         </div>
                     </div>
                     <div class="payment-options">
@@ -160,8 +168,8 @@ include __DIR__ . '/includes/header.php';
                     <p class="summary-note"><?= e(setting($pdo, 'payment_note', 'Pembayaran hanya melalui QRIS dan diverifikasi manual oleh admin.')) ?></p>
                     <div class="checkout-step-actions">
                         <button class="btn btn-ghost" type="button" data-checkout-back>Kembali</button>
-                        <span class="muted">Langkah 3 dari 3</span>
-                        <span></span>
+                        <span class="muted">Langkah 3 dari 3 · Cek Pesanan Anda di bawah</span>
+                        <a class="btn btn-outline btn-sm" href="#orderSummaryTitle">Ke Pesanan Anda ↓</a>
                     </div>
                 </section>
             </div>

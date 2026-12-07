@@ -50,7 +50,20 @@ if ($penerimaNama === '') {
 if ($penerimaTelepon === '') {
     $penerimaTelepon = $telepon;
 }
-$catatan = clean_text($_POST['catatan'] ?? '', 1000);
+$cardTo = clean_text($_POST['card_to'] ?? '', 100);
+$cardFrom = clean_text($_POST['card_from'] ?? '', 100);
+$catatanRaw = clean_text($_POST['catatan'] ?? '', 1000);
+$noteParts = [];
+if ($cardTo !== '') {
+    $noteParts[] = 'To: ' . $cardTo;
+}
+if ($cardFrom !== '') {
+    $noteParts[] = 'From: ' . $cardFrom;
+}
+if ($catatanRaw !== '') {
+    $noteParts[] = ($noteParts ? "Ucapan / Catatan:\n" : '') . $catatanRaw;
+}
+$catatan = implode("\n", $noteParts);
 $deliveryDate = clean_text($_POST['delivery_date'] ?? '', 10);
 $deliveryTime = clean_text($_POST['delivery_time'] ?? '', 40);
 $metodeBayar = clean_text($_POST['metode_bayar'] ?? 'transfer', 40);
